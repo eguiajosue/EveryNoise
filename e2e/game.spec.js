@@ -30,9 +30,14 @@ test('fly by autopilot to a genre, orbit it, favourite it, share link, leave orb
   await expect(page.locator('#pp-fav')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#favs')).toContainText('k-pop');
 
+  // the ship stays visible, circling the star; leaving orbit starts from there (no teleport)
+  const near = () => page.evaluate(() => { const a = window.__app; return a.game.ship.position.distanceTo(a.network.position(a.network.genres.findIndex((g) => g.name === 'k-pop'))); });
+  expect(await page.evaluate(() => window.__app.game.ship.group.visible)).toBe(true);
+  expect(await near()).toBeLessThan(4);
   await page.keyboard.down('KeyW');
   await expect.poll(async () => (await state(page)).mode, { timeout: 30_000 }).toBe('flight');
   await page.keyboard.up('KeyW');
+  expect(await near()).toBeLessThan(5);
   await expect(page.locator('#player-panel')).toBeHidden();
   expect(errors).toEqual([]);
 });

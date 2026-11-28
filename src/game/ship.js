@@ -88,6 +88,8 @@ export function createShip(scene) {
   const forward = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
   let speed = 0, roll = 0, energy = 1;
   const velocity = new THREE.Vector3(); // lags behind the heading, so turns drift a little
+  const turn = { yaw: 0, pitch: 0 }; // smoothed turn rates: rotation eases in and out
+  const worldUp = new THREE.Vector3(0, 1, 0), shipUp = new THREE.Vector3(), level = new THREE.Vector3(), m4 = new THREE.Matrix4();
   const ship = {
     group,
     get position() { return group.position; },
@@ -95,11 +97,31 @@ export function createShip(scene) {
     get speed() { return speed; },
     set speed(v) { speed = v; if (!v) velocity.set(0, 0, 0); },
     get energy() { return energy; }, // turbo fuel 0..1
+    // leave with this speed along the current heading (e.g. breaking out of an orbit), no lag
+    launch(v) { speed = v; velocity.copy(ship.forward(forward)).multiplyScalar(v); turn.yaw = turn.pitch = 0; },
+    // place the ship heading along `dir` with `up` as its roof (orbits)
+    pose(position, dir, up, blend = 1) {
+      group.position.lerp(position, blend);
+      q.setFromRotationMatrix(m4.lookAt(new THREE.Vector3(), dir, up));
+      group.quaternion.slerp(q, blend);
+      model.rotation.z *= 0.9;
+    },
     forward: (v = new THREE.Vector3()) => v.set(0, 0, -1).applyQuaternion(group.quaternion),
     // input: { thrust, brake, yaw, pitch, lift, turbo } with yaw/pitch/lift in -1..1; rotations are local, so any direction in 3D is reachable
     fly(dt, input) {
-      e.set(input.pitch * 1.3 * dt, input.yaw * 1.7 * dt, 0);
+      const ease = 1 - Math.exp(-dt * 6);
+      turn.yaw += (input.yaw * 1.7 - turn.yaw) * ease;
+      turn.pitch += (input.pitch * 1.3 - turn.pitch) * ease;
+      e.set(turn.pitch * dt, turn.yaw * dt, 0);
       group.quaternion.multiply(q.setFromEuler(e)).normalize();
+      // auto-level: when not pitching, roll gently back so "up" is the universe's up (never stuck upside down)
+      const f = ship.forward(forward);
+      if (Math.abs(input.pitch) < 0.2 && Math.abs(f.dot(worldUp)) < 0.95) {
+        shipUp.set(0, 1, 0).applyQuaternion(group.quaternion);
+        level.copy(worldUp).addScaledVector(f, -f.dot(worldUp)).normalize();
+        const a = Math.atan2(shipUp.clone().cross(level).dot(f), shipUp.dot(level));
+        group.rotateZ(-a * Math.min(1, dt * 1.2));
+      }
       const turbo = input.turbo && energy > 0;
       const max = turbo ? TURBO : CRUISE;
       if (input.thrust) speed = speed > max ? Math.max(max, speed - 25 * dt) : Math.min(max, speed + (turbo ? 30 : 3) * dt);

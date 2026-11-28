@@ -14,6 +14,8 @@ export function createGame({ scene, camera, controls, network, discovery, hud, o
   const found = (i) => { fx.pulse(network.position(i), network.colors[i]); onDiscover(i); };
   const { genres, galaxies, radii } = network;
   let mode = 'flight', autoTarget = -1, orbitIdx = -1, orbitDist = 1, camFly = null, target = -1;
+  // the ship's own orbit: circle around `center` in the plane spanned by u, v
+  const orb = { center: new THREE.Vector3(), u: new THREE.Vector3(), v: new THREE.Vector3(), n: new THREE.Vector3(), r: 1, angle: 0, blend: 0 };
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), desired = new THREE.Vector3(), look = new THREE.Vector3(), up = new THREE.Vector3();
 
   // start just outside the Pop galaxy, facing it
@@ -56,37 +58,52 @@ export function createGame({ scene, camera, controls, network, discovery, hud, o
     }
   }
 
+  const orbitRadius = (i) => Math.max(0.6, network.focusDistance(i) * 1.25 * 0.45);
+
   function moveCamera(toPos, toTarget, done) {
     camFly = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos, toTarget, done };
   }
 
+  // Insert the ship into a circular orbit in the plane it arrives in, and bring the camera round to watch it.
   function enterOrbit(i) {
     mode = 'orbit';
     orbitIdx = i;
     autoTarget = -1;
-    ship.speed = 0;
-    ship.group.visible = false;
     if (discovery.mark(i)) found(i);
     const star = network.position(i);
-    orbitDist = network.focusDistance(i);
-    controls.target.copy(ship.position.clone().add(ship.forward(tmp).multiplyScalar(2)));
-    moveCamera(star.clone().add(camera.position.clone().sub(star).normalize().multiplyScalar(orbitDist)), star, () => {
+    orbitDist = network.focusDistance(i) * 1.25;
+    const rel = ship.position.clone().sub(star);
+    orb.center.copy(star);
+    orb.r = orbitRadius(i);
+    orb.n.crossVectors(rel, ship.forward(tmp)).normalize();
+    if (!Number.isFinite(orb.n.x) || orb.n.lengthSq() < 0.5) orb.n.set(0, 1, 0); // head-on arrival
+    orb.u.copy(rel).addScaledVector(orb.n, -rel.dot(orb.n)).normalize();
+    orb.v.crossVectors(orb.n, orb.u);
+    orb.angle = 0;
+    orb.blend = 0;
+    // watch from almost above the orbital plane, so the orbit reads as a ring around the disc (not hidden behind it)
+    const view = orb.u.clone().multiplyScalar(0.3).addScaledVector(orb.n, 0.95).normalize();
+    moveCamera(star.clone().addScaledVector(view, orbitDist), star, () => {
       controls.enabled = true;
-      controls.autoRotate = true;
       onOrbit(i);
     });
   }
 
+  function flyOrbit(dt) {
+    orb.angle += (dt * 1.1) / Math.sqrt(orb.r); // tighter orbits go round faster
+    orb.blend = Math.min(1, orb.blend + dt / 1.2); // ease in from wherever the ship was
+    const c = Math.cos(orb.angle), s = Math.sin(orb.angle);
+    const p = orb.center.clone().addScaledVector(orb.u, c * orb.r).addScaledVector(orb.v, s * orb.r);
+    const tangent = orb.v.clone().multiplyScalar(c).addScaledVector(orb.u, -s);
+    ship.pose(p, tangent, orb.n, orb.blend < 1 ? Math.min(1, dt * 4) : 1);
+    ship.speed = (1.1 / Math.sqrt(orb.r)) * orb.r; // for the HUD and the trail
+  }
+
+  // Break out of orbit along the current heading, from where the ship is: no jumps.
   function leaveOrbit() {
     if (mode !== 'orbit') return;
     onLeaveOrbit(orbitIdx);
-    const star = network.position(orbitIdx);
-    // take off from where the camera is, nose pointing away from the star
-    const away = camera.position.clone().sub(star).normalize();
-    ship.position.copy(star).addScaledVector(away, Math.max(orbitDist * 1.2, 1));
-    ship.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), away);
-    ship.speed = CRUISE * 0.4;
-    ship.group.visible = true;
+    ship.launch(CRUISE);
     controls.enabled = false;
     controls.autoRotate = false;
     camFly = null;
@@ -102,7 +119,7 @@ export function createGame({ scene, camera, controls, network, discovery, hud, o
 
   function land() {
     if (mode === 'orbit') return leaveOrbit();
-    if (target >= 0 && network.position(target, tmp).distanceTo(ship.position) < 6) autopilot(target);
+    if (target >= 0 && network.position(target, tmp).distanceTo(ship.position) < 15) autopilot(target);
   }
 
   return {
@@ -130,11 +147,15 @@ export function createGame({ scene, camera, controls, network, discovery, hud, o
       }
       else if (mode === 'auto') {
         const goal = network.position(autoTarget, tmp);
-        const stop = network.focusDistance(autoTarget) * 1.6;
+        const stop = orbitRadius(autoTarget) * 1.6; // just outside the orbit
         const dist = goal.distanceTo(ship.position);
         const left = ship.steerTo(dt, goal, Math.min(32, Math.max(0.6, (dist - stop) * 1.2)));
         if (left < stop) enterOrbit(autoTarget);
       }
+      else if (mode === 'orbit') flyOrbit(dt);
+      // the orbit camera sits further back: show the ship bigger there so it reads as a ship, not a speck
+      const sc = ship.group.scale.x + ((mode === 'orbit' ? 2.5 : 1) - ship.group.scale.x) * Math.min(1, dt * 3);
+      ship.group.scale.setScalar(sc);
       ship.update(dt, t);
 
       if ((discT += dt) > 0.1 && mode !== 'orbit') { discT = 0; discover(); }

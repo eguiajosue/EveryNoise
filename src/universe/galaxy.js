@@ -117,7 +117,7 @@ export function createGalaxyVisuals(galaxy, familyColor, uniforms, quality = 1) 
 
   const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: coreTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: warm }));
   core.scale.setScalar(R * (galaxy.type === 'elliptical' ? 0.8 : 0.5));
-  core.material.opacity = core.userData.baseOpacity = 0.4;
+  core.material.opacity = core.userData.baseOpacity = 0.25;
   group.add(core);
 
   return {

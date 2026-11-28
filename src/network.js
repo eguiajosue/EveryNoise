@@ -302,12 +302,12 @@ function starMaterial(uniforms) {
         }
         // star: hot white core, coloured halo, faint diffraction spikes on suns and cores
         float core = smoothstep(0.24, 0.0, d);
-        float halo = exp(-d * d * 7.0) * 0.6;
+        float halo = exp(-d * d * 7.0) * 0.45;
         float spikes = (max(0.0, 1.0 - abs(uv.x) * 60.0) + max(0.0, 1.0 - abs(uv.y) * 60.0)) * (1.0 - d) * 0.35 * step(0.5, vKind);
         float a = (core + halo + spikes) * vTwinkle;
         if (a < 0.01) discard;
         vec3 white = vec3(min(1.0, 1.4 * max(vColor.r, max(vColor.g, vColor.b))));
-        gl_FragColor = vec4(mix(vColor, white, core * 0.8), a);
+        gl_FragColor = vec4(mix(vColor, white, core * 0.5), a);
       }`,
   });
 }

@@ -123,9 +123,9 @@ async function start() {
       $('orbit-hint').classList.remove('on');
       setLink(null);
     },
-    hud: (mode, speed, target) => hud.update(mode, speed, target, input.aim),
+    hud: (mode, speed, target, energy) => hud.update(mode, speed, target, input.aim, energy),
   });
-  hud = createHud({ network, known, ship: game.ship });
+  hud = createHud({ network, known, ship: game.ship, onBrightness: ctx.setBrightness });
 
   $('pp-fav').addEventListener('click', () => {
     if (game.orbit < 0) return;

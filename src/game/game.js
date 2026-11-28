@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createShip, CRUISE } from './ship.js';
+import { createEffects } from './effects.js';
 
 const DISCOVER_R = 1.3; // world units around the ship that reveal genres
 const ORBIT_EXIT = 2.2; // zooming out past this many orbit distances leaves the orbit
@@ -9,6 +10,8 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 // Modes: 'flight' (you pilot, chase camera), 'auto' (autopilot to a genre), 'orbit' (camera orbits a star, player open).
 export function createGame({ scene, camera, controls, network, discovery, hud, onOrbit, onLeaveOrbit, onDiscover }) {
   const ship = createShip(scene);
+  const fx = createEffects(scene, camera);
+  const found = (i) => { fx.pulse(network.position(i), network.colors[i]); onDiscover(i); };
   const { genres, galaxies, radii } = network;
   let mode = 'flight', autoTarget = -1, orbitIdx = -1, orbitDist = 1, camFly = null, target = -1;
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), desired = new THREE.Vector3(), look = new THREE.Vector3(), up = new THREE.Vector3();
@@ -48,7 +51,7 @@ export function createGame({ scene, camera, controls, network, discovery, hud, o
       for (const i of G.ids) {
         if (discovery.has(i)) continue;
         network.position(i, tmp);
-        if (tmp.distanceTo(ship.position) < DISCOVER_R + radii[i] * 4 && discovery.mark(i)) onDiscover(i);
+        if (tmp.distanceTo(ship.position) < DISCOVER_R + radii[i] * 4 && discovery.mark(i)) found(i);
       }
     }
   }
@@ -63,7 +66,7 @@ export function createGame({ scene, camera, controls, network, discovery, hud, o
     autoTarget = -1;
     ship.speed = 0;
     ship.group.visible = false;
-    if (discovery.mark(i)) onDiscover(i);
+    if (discovery.mark(i)) found(i);
     const star = network.position(i);
     orbitDist = network.focusDistance(i);
     controls.target.copy(ship.position.clone().add(ship.forward(tmp).multiplyScalar(2)));
@@ -149,7 +152,7 @@ export function createGame({ scene, camera, controls, network, discovery, hud, o
         const q = ship.quaternion;
         const back = camera.aspect < 1 ? 1.9 : 1; // portrait screens are narrow: sit further back
         desired.set(0, 0.09 * back, 0.38 * back).applyQuaternion(q).add(ship.position);
-        camera.position.lerp(desired, 1 - Math.exp(-dt * 7));
+        camera.position.lerp(desired, 1 - Math.exp(-dt * (7 + Math.abs(ship.speed) * 1.5))); // stiffer at speed so the ship stays in view
         look.copy(ship.forward(tmp)).multiplyScalar(0.8).add(ship.position);
         up.set(0, 1, 0).applyQuaternion(q);
         camera.up.lerp(up, 1 - Math.exp(-dt * 5));
@@ -160,7 +163,8 @@ export function createGame({ scene, camera, controls, network, discovery, hud, o
       }
       if (mode === 'orbit') camera.up.set(0, 1, 0);
 
-      hud(mode, ship.speed, target);
+      fx.update(dt, ship.speed);
+      hud(mode, ship.speed, target, ship.energy);
     },
   };
 }

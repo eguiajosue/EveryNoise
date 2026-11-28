@@ -86,25 +86,31 @@ export function createShip(scene) {
   let trailHead = 0, trailT = 0;
 
   const forward = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
-  let speed = 0, roll = 0;
+  let speed = 0, roll = 0, energy = 1;
+  const velocity = new THREE.Vector3(); // lags behind the heading, so turns drift a little
   const ship = {
     group,
     get position() { return group.position; },
     get quaternion() { return group.quaternion; },
     get speed() { return speed; },
-    set speed(v) { speed = v; },
+    set speed(v) { speed = v; if (!v) velocity.set(0, 0, 0); },
+    get energy() { return energy; }, // turbo fuel 0..1
     forward: (v = new THREE.Vector3()) => v.set(0, 0, -1).applyQuaternion(group.quaternion),
     // input: { thrust, brake, yaw, pitch, lift, turbo } with yaw/pitch/lift in -1..1; rotations are local, so any direction in 3D is reachable
     fly(dt, input) {
       e.set(input.pitch * 1.3 * dt, input.yaw * 1.7 * dt, 0);
       group.quaternion.multiply(q.setFromEuler(e)).normalize();
-      const max = input.turbo ? TURBO : CRUISE;
-      if (input.thrust) speed = Math.min(max, speed + (input.turbo ? 30 : 3) * dt);
+      const turbo = input.turbo && energy > 0;
+      const max = turbo ? TURBO : CRUISE;
+      if (input.thrust) speed = speed > max ? Math.max(max, speed - 25 * dt) : Math.min(max, speed + (turbo ? 30 : 3) * dt);
       else if (input.brake) speed = Math.max(-0.8, speed - 6 * dt);
       else if (speed > max) speed = Math.max(max, speed - 25 * dt); // leaving turbo slows you back to cruise
+      energy = Math.max(0, Math.min(1, energy + (turbo && input.thrust ? -0.22 : 0.1) * dt));
       roll += (-input.yaw * 0.6 - roll) * Math.min(1, dt * 5); // bank into turns
       model.rotation.z = roll;
-      group.position.addScaledVector(ship.forward(forward), speed * dt);
+      // velocity eases towards the heading: grippy at cruise, slidier at turbo
+      velocity.lerp(ship.forward(forward).multiplyScalar(speed), 1 - Math.exp(-dt * (speed > CRUISE + 1 ? 1.6 : 4)));
+      group.position.addScaledVector(velocity, dt);
       if (input.lift) group.position.addScaledVector(forward.set(0, 1, 0).applyQuaternion(group.quaternion), input.lift * 1.5 * dt);
     },
     // steer smoothly towards a point (autopilot); returns the distance left
@@ -114,14 +120,15 @@ export function createShip(scene) {
       q.setFromUnitVectors(new THREE.Vector3(0, 0, -1), to.normalize());
       group.quaternion.slerp(q, Math.min(1, dt * 2.5));
       speed += (cruise - speed) * Math.min(1, dt * 1.5);
-      group.position.addScaledVector(ship.forward(forward), speed * dt);
+      velocity.copy(ship.forward(forward)).multiplyScalar(speed);
+      group.position.addScaledVector(velocity, dt);
       model.rotation.z *= 0.9;
       return dist;
     },
     update(dt, t) {
       const thrust = Math.min(1, Math.abs(speed) / CRUISE);
-      const boost = speed > CRUISE + 1 ? 1.8 : 1;
-      flames.forEach((f) => f.scale.setScalar((0.025 + 0.04 * thrust) * boost * (0.9 + Math.random() * 0.2)));
+      const boost = speed > CRUISE + 1 ? 1.4 : 1;
+      flames.forEach((f) => f.scale.setScalar((0.02 + 0.03 * thrust) * boost * (0.9 + Math.random() * 0.2)));
       navs.forEach((l, k) => { l.material.opacity = Math.sin(t * 4 + k * Math.PI) > 0.6 ? 1 : 0.15; });
       // trail
       for (let k = 0; k < TRAIL; k++) trailAge[k] = Math.min(1, trailAge[k] + dt * 1.2);

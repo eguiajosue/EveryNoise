@@ -9,6 +9,9 @@ import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 export function createScene(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  // filmic tone mapping compresses bright cores instead of burning them to white
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.85;
   renderer.setClearColor(0x02030a, 1);
 
   const scene = new THREE.Scene();
@@ -31,7 +34,7 @@ export function createScene(canvas) {
   bokeh.enabled = false;
   composer.addPass(bokeh);
   // Gentle bloom: orbs glow enough to tell apart without dazzling.
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.45, 0.6));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.32, 0.4, 0.78));
   composer.addPass(new OutputPass());
 
   function resize() {
@@ -56,5 +59,7 @@ export function createScene(canvas) {
   // adaptive quality: fewer pixels on slow machines
   const lowerQuality = () => { renderer.setPixelRatio(1); resize(); };
 
-  return { renderer, scene, camera, controls, setFocus, lowerQuality, render: () => composer.render() };
+  const setBrightness = (v) => { renderer.toneMappingExposure = 0.85 * v; };
+
+  return { renderer, scene, camera, controls, setFocus, lowerQuality, setBrightness, render: () => composer.render() };
 }

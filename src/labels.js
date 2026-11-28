@@ -19,7 +19,7 @@ export function createLabels(container, network) {
     for (let i = 0; i < count; i++) {
       const d = screen[i * 3 + 2], x = screen[i * 3], y = screen[i * 3 + 1];
       const f = network.filter;
-      score[i] = d > 0 && d < 40 && (f < 0 || genres[i].family === f) && x > -50 && x < w + 50 && y > -20 && y < h + 20 && i !== skip ? (0.15 + genres[i].pop) / (d * d) : 0;
+      score[i] = d > 0 && d < 25 && (f < 0 || genres[i].family === f) && x > -50 && x < w + 50 && y > -20 && y < h + 20 && i !== skip ? (0.15 + genres[i].pop) / (d * d) : 0;
     }
     idx.sort((a, b) => score[b] - score[a]);
     const next = idx.slice(0, POOL).filter((i) => score[i] > 0);

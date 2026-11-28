@@ -12,18 +12,17 @@ export function createScene(canvas) {
   renderer.setClearColor(0x02030a, 1);
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(55, 1, 0.01, 400);
-  camera.position.set(0, 3, 30);
+  const camera = new THREE.PerspectiveCamera(55, 1, 0.01, 2000);
+  camera.position.set(0, 50, 135);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
   controls.minDistance = 0.4;
-  controls.maxDistance = 90;
+  controls.maxDistance = 320;
   controls.autoRotateSpeed = 0.35;
   controls.zoomSpeed = 1.2;
 
-  scene.add(createStars());
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -32,7 +31,7 @@ export function createScene(canvas) {
   bokeh.enabled = false;
   composer.addPass(bokeh);
   // Gentle bloom: orbs glow enough to tell apart without dazzling.
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.45, 0.35, 0.55));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), 0.55, 0.45, 0.6));
   composer.addPass(new OutputPass());
 
   function resize() {
@@ -54,16 +53,8 @@ export function createScene(canvas) {
     bokeh.uniforms.aperture.value = 0.0025 * blur;
   }
 
-  return { renderer, scene, camera, controls, setFocus, render: () => composer.render() };
-}
+  // adaptive quality: fewer pixels on slow machines
+  const lowerQuality = () => { renderer.setPixelRatio(1); resize(); };
 
-function createStars(n = 4000) {
-  const pos = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const v = new THREE.Vector3().randomDirection().multiplyScalar(110 + Math.random() * 120);
-    pos.set([v.x, v.y, v.z], i * 3);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  return new THREE.Points(g, new THREE.PointsMaterial({ color: 0x3a5a8c, size: 0.3, sizeAttenuation: true, transparent: true, opacity: 0.7, depthWrite: false }));
+  return { renderer, scene, camera, controls, setFocus, lowerQuality, render: () => composer.render() };
 }

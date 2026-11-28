@@ -1,9 +1,9 @@
 """Download extra genre names from MusicBrainz and Wikidata into data/extra.json.
 
 Usage: python3 scripts/fetch_extra.py [data/extra.json]
-On any network error it exits without touching the output, so the build falls back to what exists.
+Each source is fetched on its own; if both fail the output is left untouched.
 """
-import json, math, sys, time, urllib.parse, urllib.request
+import json, math, sys, time, urllib.error, urllib.parse, urllib.request
 
 UA = {'User-Agent': 'EveryNoise3D/1.0 (genre map; non-commercial)', 'Accept': 'application/json'}
 WIKIDATA_QUERY = '''
@@ -14,9 +14,15 @@ SELECT ?g ?label ?links (GROUP_CONCAT(DISTINCT ?pl; separator="|") AS ?parents) 
 } GROUP BY ?g ?label ?links'''
 
 
-def get(url, timeout=90):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
-        return json.load(r)
+def get(url, timeout=90, tries=4):
+    for k in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503) or k == tries - 1:  # only rate limits are worth retrying
+                raise
+            time.sleep(3 * (k + 1))
 
 
 def parse_mb(page):
@@ -68,11 +74,16 @@ def self_check():
 if __name__ == '__main__':
     self_check()
     out = sys.argv[1] if len(sys.argv) > 1 else 'data/extra.json'
-    try:
-        mb = fetch_mb()
-        wd = fetch_wd()
-    except Exception as e:  # network/API problems must not break the deploy
-        sys.exit(print(f'fetch_extra: skipped ({e})'))
+    got = {}
+    for name, fn in (('MusicBrainz', fetch_mb), ('Wikidata', fetch_wd)):
+        try:  # each source on its own: one failing must not lose the other or break the deploy
+            got[name] = fn()
+        except Exception as e:
+            got[name] = []
+            print(f'fetch_extra: {name} skipped ({e})')
+    mb, wd = got['MusicBrainz'], got['Wikidata']
+    if not mb and not wd:
+        sys.exit(print('fetch_extra: nothing fetched, keeping existing data'))
     extras = combine(mb, wd)
     with open(out, 'w', encoding='utf-8') as f:
         json.dump(extras, f, ensure_ascii=False, separators=(',', ':'))

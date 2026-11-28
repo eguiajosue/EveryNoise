@@ -122,3 +122,18 @@ Colores exactos del bloom, curvas de easing, tamaños de nodo y etiqueta, y el e
   resplandecer la orbe elegida con un pulso suave; la cámara la encuadra sin abrir el reproductor.
 - **Orbes** con iluminación (MeshStandardMaterial) y bloom suave (umbral 0.55) para que no deslumbren.
 - **Profundidad de campo** (BokehPass) solo mientras se hace zoom a una orbe: el fondo se difumina.
+
+## Cambio 3 (pedido por el usuario): universo, galaxias, sistemas y estrellas; hasta 10k géneros
+- **Universo:** cada género general es una galaxia (espiral de 2 y 4 brazos, barrada, elíptica, anillo,
+  irregular), con polvo luminoso, carriles de polvo oscuro, nebulosas H-II y un núcleo. Las galaxias rotan
+  lento, y se detienen al apuntar, en órbita o con filtro.
+- **Sistemas:** los subgéneros con hijos son soles; sus hijos son planetas con anillo de órbita, y los nietos
+  son lunas. En órbita los planetas giran. Los demás géneros son estrellas con color de cuerpo negro por
+  clase espectral (O/B…M) y tamaño según popularidad.
+- **Fondo:** raymarch ligero de fbm (nebulosas volumétricas) + campo de estrellas. La calidad es adaptativa:
+  si va a menos de ~33 fps, primero baja la resolución y luego los pasos del raymarch.
+- **Disco en la estrella:** la estrella enfocada se convierte en el disco del reproductor. En órbita no se
+  puede elegir otra estrella: hay que alejarse (zoom out) para salir de órbita.
+- El layout vive en `src/universe/layout.js` (puro, con pruebas). Python solo arma familias y jerarquía.
+- **Géneros extra:** `scripts/fetch_extra.py` (MusicBrainz + Wikidata con padres "subclase de") corre en CI,
+  y `extract.py` los combina (sin repetidos, sector por padre o palabra clave) con un tope de 10,000.

@@ -2,8 +2,7 @@ import * as THREE from 'three';
 
 const DWELL_MS = 500;
 const FLY_S = 1.3;
-const FOCUS_DIST = 1.5;
-const ORBIT_EXIT = 3.2; // zooming out past this distance leaves the orbit
+const ORBIT_EXIT = 2.2; // zooming out past this many orbit distances leaves the orbit
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 // Hover picking in screen space with a generous radius, which is what makes the cursor feel "magnetic".
@@ -39,7 +38,7 @@ export function createInteraction({ camera, controls, network, canvas, cursorEl,
     let best = -1, bestScore = 1;
     for (let i = 0; i < count; i++) {
       const d = screen[i * 3 + 2];
-      if (d <= 0 || d > 70) continue;
+      if (d <= 0 || d > 400) continue;
       if (network.filter >= 0 && genres[i].family !== network.filter) continue;
       const r = 12 + (radii[i] * focal) / d; // magnet radius in px
       const dist = Math.hypot(screen[i * 3] - px, screen[i * 3 + 1] - py);
@@ -50,7 +49,9 @@ export function createInteraction({ camera, controls, network, canvas, cursorEl,
   }
 
   // focus=true: zoom in and open the player; false: just frame the orb (filters / search).
-  function flyTo(i, dist = FOCUS_DIST, done = () => { controls.autoRotate = true; onSelect(i); }, focus = true) {
+  let orbitDist = 1;
+  function flyTo(i, dist = network.focusDistance(i), done = () => { controls.autoRotate = true; onSelect(i); }, focus = true) {
+    if (focus) orbitDist = dist;
     const target = network.position(i);
     const dir = camera.position.clone().sub(controls.target).normalize();
     if (!isFinite(dir.x)) dir.set(0, 0, 1);
@@ -68,7 +69,7 @@ export function createInteraction({ camera, controls, network, canvas, cursorEl,
 
   function exit() {
     if (focused < 0) return;
-    flyTo(focused, 9, () => {}, false);
+    flyTo(focused, Math.max(9, orbitDist * 3), () => {}, false);
     controls.autoRotate = true;
   }
 
@@ -104,7 +105,7 @@ export function createInteraction({ camera, controls, network, canvas, cursorEl,
         }
       }
 
-      if (focused >= 0 && !fly && camera.position.distanceTo(controls.target) > ORBIT_EXIT) exit();
+      if (focused >= 0 && !fly && camera.position.distanceTo(controls.target) > orbitDist * ORBIT_EXIT) exit();
       const canHover = focused < 0 && pointer.inside && pointer.moved && !dragging && !fly && pointer.type !== 'touch';
       setHovered(canHover ? pick(pointer.x, pointer.y) : -1, now);
 

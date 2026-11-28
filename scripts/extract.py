@@ -1,11 +1,11 @@
 """Build public/genres.json: Every Noise genres (+ optional MusicBrainz/Wikidata extras) grouped into
-families (sectors) with a parent/child hierarchy and a 3D star-cluster layout.
+families (galaxies) with a parent/child hierarchy. Positions are computed in src/universe/layout.js.
 
 Usage:
   python3 scripts/extract.py --html path/to/everynoise/index.html   # once: parse into data/everynoise.json
   python3 scripts/extract.py [public/genres.json]                     # build (uses data/extra.json if present)
 """
-import html, json, math, random, re, sys, unicodedata
+import html, json, re, sys, unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -16,7 +16,6 @@ PAT = re.compile(
     r'font-size: (\d+)%"[^>]*onclick="playx\(&quot;[^&]*&quot;, &quot;(.*?)&quot;, this\);" title="(.*?)">'
 )
 ROOT = Path(__file__).parent.parent
-SPHERE_R = 6  # distance of each sector's hub from the centre: small, so sectors merge into one cluster
 MAX_GENRES = 10000
 
 
@@ -135,88 +134,14 @@ def assign_parents(g):
     return hubs
 
 
-def fib_dirs(n, rnd):
-    off = rnd.random() * math.pi * 2
-    out = []
-    for k in range(n):
-        y = 1 - 2 * (k + 0.5) / n
-        r = math.sqrt(1 - y * y)
-        a = k * math.pi * (3 - math.sqrt(5)) + off
-        out.append((math.cos(a) * r, y, math.sin(a) * r))
-    return out
-
-
-def layout(g, hubs):
-    rnd = random.Random(7)
-    children = [[] for _ in g]
-    for i, x in enumerate(g):
-        if x['parent'] >= 0:
-            children[x['parent']].append(i)
-    size = [0] * len(g)
-
-    def count(i):
-        size[i] = 1 + sum(count(c) for c in children[i])
-        return size[i]
-
-    # Sector centres on a sphere, ordered by their mean height in the original map.
-    fams = list(hubs)
-    mean_y = {f: sum(x['my'] for x in g if x['family'] == f) / max(1, sum(1 for x in g if x['family'] == f)) for f in fams}
-    dirs = sorted(fib_dirs(len(fams), rnd), key=lambda d: -d[1])
-    pos = [None] * len(g)
-    for f, d in zip(sorted(fams, key=mean_y.get), dirs):
-        h = hubs[f]
-        count(h)
-        pos[h] = tuple(c * SPHERE_R for c in d)
-        kids = sorted(children[h], key=lambda c: g[c]['my'])
-        radius = 1.1 + 0.6 * len(kids) ** (1 / 3)
-        for c, dd in zip(kids, sorted(fib_dirs(len(kids), rnd), key=lambda v: -v[1])):
-            r = radius * (0.45 + 0.55 * math.sqrt(rnd.random()))
-            pos[c] = tuple(p + v * r for p, v in zip(pos[h], dd))
-            place(c, dd, children, pos, size, rnd)
-    return pos
-
-
-def place(i, d, children, pos, size, rnd):
-    """Spread children on the outward-facing hemisphere of their parent, like dendrites."""
-    kids = children[i]
-    if not kids:
-        return
-    # the most outward-facing half of a sphere of directions
-    cand = sorted(fib_dirs(len(kids) * 2 + 2, rnd), key=lambda v: -sum(a * b for a, b in zip(v, d)))
-    reach = 0.45 + 0.09 * math.sqrt(len(kids))
-    for c, v in zip(kids, cand):
-        nd = norm(tuple(a * 0.6 + b * 0.4 for a, b in zip(v, d)))
-        r = reach * (0.7 + 0.6 * rnd.random())
-        pos[c] = tuple(p + q * r for p, q in zip(pos[i], nd))
-        place(c, nd, children, pos, size, rnd)
-
-
-def norm(v):
-    l = math.sqrt(sum(a * a for a in v)) or 1
-    return tuple(a / l for a in v)
-
-
-def hub_links(hubs, pos):
-    out = set()
-    hs = list(hubs.values())
-    for a in hs:
-        near = sorted((h for h in hs if h != a), key=lambda h: sum((p - q) ** 2 for p, q in zip(pos[a], pos[h])))[:2]
-        for b in near:
-            out.add((min(a, b), max(a, b)))
-    return [i for pair in sorted(out) for i in pair]
-
-
 def build(g, extras=()):
     assign_families(g)
     add_extras(g, extras)
     hubs = assign_parents(g)
-    pos = layout(g, hubs)
-    links = [v for i, x in enumerate(g) if x['parent'] >= 0 for v in (i, x['parent'])] + hub_links(hubs, pos)
     return {
         'families': [{'name': label, 'color': color, 'hub': hubs[f]} for f, (label, _, color, _) in enumerate(FAMILIES)],
-        'fields': ['name', 'x', 'y', 'z', 'color', 'pop', 'artist', 'track', 'family', 'parent'],
-        'rows': [[x['name'], *(round(c, 3) for c in pos[i]), x['color'], x['pop'], x['artist'], x['track'], x['family'], x['parent']] for i, x in enumerate(g)],
-        'links': links,
+        'fields': ['name', 'color', 'pop', 'artist', 'track', 'family', 'parent'],
+        'rows': [[x['name'], x['color'], x['pop'], x['artist'], x['track'], x['family'], x['parent']] for x in g],
     }
 
 
@@ -226,7 +151,7 @@ def chain(data, name):
     out = []
     while i >= 0:
         out.append(rows[i][0])
-        i = rows[i][9]
+        i = rows[i][6]
     return out
 
 
@@ -260,19 +185,19 @@ if __name__ == '__main__':
     data = build(json.loads((ROOT / 'data/everynoise.json').read_text(encoding='utf-8')), extras)
     rows = data['rows']
     assert 6291 <= len(rows) <= MAX_GENRES, len(rows)
-    assert rows[next(i for i, r in enumerate(rows) if r[0] == 'rock')][6:8] == ['Black Sabbath', 'Paranoid - 2012 - Remaster']
+    assert rows[next(i for i, r in enumerate(rows) if r[0] == 'rock')][3:5] == ['Black Sabbath', 'Paranoid - 2012 - Remaster']
     assert parse_title('e.g. A &amp; B &quot;Say &quot;hi&quot;&quot;') == ('A & B', 'Say "hi"')
     assert chain(data, 'depressive black metal') == ['depressive black metal', 'black metal', 'metal'], chain(data, 'depressive black metal')
-    assert data['families'][rows[next(i for i, r in enumerate(rows) if r[0] == 'k-pop')][8]]['name'] == 'Pop'
+    assert data['families'][rows[next(i for i, r in enumerate(rows) if r[0] == 'k-pop')][5]]['name'] == 'Pop'
     for i, r in enumerate(rows):  # every genre reaches its own sector hub without cycles
         seen, j = set(), i
-        while rows[j][9] >= 0:
-            assert j not in seen and rows[rows[j][9]][8] == r[8], r[0]
-            seen.add(j); j = rows[j][9]
-        assert data['families'][r[8]]['hub'] == j, r[0]
+        while rows[j][6] >= 0:
+            assert j not in seen and rows[rows[j][6]][5] == r[5], r[0]
+            seen.add(j); j = rows[j][6]
+        assert data['families'][r[5]]['hub'] == j, r[0]
     with open(out, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
     counts = {}
     for r in rows:
-        counts[r[8]] = counts.get(r[8], 0) + 1
+        counts[r[5]] = counts.get(r[5], 0) + 1
     print(len(rows), {data['families'][k]['name']: v for k, v in sorted(counts.items(), key=lambda kv: -kv[1])})

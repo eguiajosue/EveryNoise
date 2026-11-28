@@ -5,6 +5,7 @@ import { createLabels } from './labels.js';
 import { createInteraction } from './interaction.js';
 import { createPlayer } from './player.js';
 import { createFilters } from './filters.js';
+import { createSky } from './universe/sky.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -16,11 +17,15 @@ async function start() {
     $('enter').textContent = 'Tu navegador no soporta WebGL';
     return;
   }
-  const { scene, camera, controls, render, setFocus, renderer } = ctx;
+  const { scene, camera, controls, render, setFocus, renderer, lowerQuality } = ctx;
+  const frames = [];
+  let quality = 2;
   if (window.innerWidth < window.innerHeight) camera.position.multiplyScalar(1.7); // portrait: start further out
 
   const data = await fetch(`${import.meta.env.BASE_URL}genres.json`).then((r) => r.json());
-  const network = createNetwork(data, scene);
+  const sky = createSky();
+  scene.add(sky);
+  const network = createNetwork(data, scene, { quality: window.innerWidth < 700 ? 0.5 : 1 });
   const labels = createLabels($('labels'), network);
   $('count').textContent = `${network.count.toLocaleString('es')} géneros`;
   $('intro-count').textContent = network.count.toLocaleString('es');
@@ -53,7 +58,7 @@ async function start() {
     network.setFilter(g.family);
     network.setSelected(i);
     filters.show(i);
-    interaction.frame(i, network.hubs.has(i) ? 14 : 3.2);
+    interaction.frame(i, network.frameDistance(i));
     $('hint').style.opacity = '0';
   };
   const clearFilter = () => {
@@ -100,18 +105,30 @@ async function start() {
   function renderer_loop() {
     requestAnimationFrame(renderer_loop);
     const now = performance.now();
-    const dt = Math.min(0.05, (now - lastT) / 1000);
+    const dt = Math.min(0.1, (now - lastT) / 1000);
     lastT = now;
     const t = now / 1000;
     if (!interaction.flying) controls.update(dt);
     camera.updateMatrixWorld();
+    network.update(t, dt, camera, window.innerHeight * renderer.getPixelRatio(), {
+      paused: interaction.flying || interaction.focused >= 0 || interaction.hovered >= 0 || network.selected >= 0,
+    });
     network.project(camera, window.innerWidth, window.innerHeight);
     interaction.update(dt, now);
     const avoid = player.update(dt, t);
     const f = interaction.focused;
     setFocus(f >= 0 && !interaction.flying ? camera.position.distanceTo(network.position(f)) : 0, dt);
     labels.update(now, window.innerWidth, window.innerHeight, interaction.hovered, avoid);
-    network.update(t, camera, window.innerHeight * renderer.getPixelRatio());
+    sky.position.copy(camera.position);
+    sky.material.uniforms.uTime.value = t;
+    // adaptive quality: if ~2 s average under ~33 fps, drop resolution first, then the sky's raymarch steps
+    frames.push(dt);
+    if (frames.reduce((a, b) => a + b, 0) > 2) {
+      const avg = frames.reduce((a, b) => a + b) / frames.length;
+      frames.length = 0;
+      if (avg > 0.03 && quality === 2) { lowerQuality(); quality = 1; }
+      else if (avg > 0.03 && quality === 1) { sky.material.uniforms.uSteps.value = 6; quality = 0; }
+    }
     render();
   }
 }

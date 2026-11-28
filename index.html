@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Explora más de 6,000 géneros musicales como una red neuronal 3D." />
+    <title>Every Noise 3D</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='30' fill='%2300f0ff'/></svg>" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="labels" aria-hidden="true"></div>
+
+    <div id="cursor" aria-hidden="true"><div class="ring"></div><div class="name"></div></div>
+
+    <header id="hud">
+      <h1>Every Noise <span>3D</span></h1>
+      <p id="count"></p>
+      <form id="search" role="search">
+        <input id="search-input" list="genre-list" placeholder="Buscar género…" aria-label="Buscar género" autocomplete="off" />
+        <datalist id="genre-list"></datalist>
+      </form>
+    </header>
+
+    <p id="hint">Pasa el mouse sobre un género para viajar hacia él · Arrastra para rotar · Rueda para acercar · <kbd>Esc</kbd> para salir</p>
+
+    <section id="player-panel" hidden aria-live="polite">
+      <img id="pp-cover" alt="" />
+      <div class="pp-info">
+        <div id="pp-genre"></div>
+        <div id="pp-title"></div>
+        <div id="pp-artist"></div>
+        <div class="pp-progress"><div id="pp-bar"></div></div>
+        <div id="pp-source"></div>
+      </div>
+      <button id="pp-toggle" type="button" aria-label="Reproducir / pausar">▶</button>
+      <button id="pp-close" type="button" aria-label="Cerrar reproductor">✕</button>
+    </section>
+
+    <div id="intro">
+      <div class="intro-box">
+        <h1>Every Noise <span>3D</span></h1>
+        <p>Una red neuronal de <strong id="intro-count">6,291</strong> géneros musicales. Cada nodo es un género; cada sinapsis conecta géneros que suenan parecido.</p>
+        <button id="enter" type="button" disabled>Cargando…</button>
+        <p class="credits">Datos de géneros: <a href="https://everynoise.com/" target="_blank" rel="noopener">everynoise.com</a> · Previews: Deezer e iTunes</p>
+      </div>
+    </div>
+
+    <footer id="credits">Datos: <a href="https://everynoise.com/" target="_blank" rel="noopener">everynoise.com</a> · Música: Deezer / iTunes (previews de 30 s)</footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

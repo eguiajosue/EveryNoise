@@ -4,7 +4,7 @@ Pilotea una nave por un universo de géneros musicales: cada galaxia es un géne
 solar un subgénero y cada estrella un género por descubrir. Al entrar en órbita de una estrella, un disco 3D
 toca un preview de 30 s (Deezer, con iTunes como respaldo).
 
-**Controles:** clic en el espacio para pilotar con el mouse (Esc lo suelta) · W/S acelerar/frenar · A/D girar ·
+**Controles:** el mouse dirige la nave (apunta hacia donde quieres ir) · W/S acelerar/frenar · A/D girar · ↑/↓ cabeceo · R/F subir/bajar ·
 Shift turbo · E orbitar la estrella marcada · M mapa del universo · Espacio pausa la música. En celular: joystick y
 botones en pantalla. El árbol de géneros y el buscador funcionan como piloto automático. `?q=low` fuerza la
 calidad baja.

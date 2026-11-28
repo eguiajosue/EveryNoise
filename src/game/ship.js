@@ -94,7 +94,7 @@ export function createShip(scene) {
     get speed() { return speed; },
     set speed(v) { speed = v; },
     forward: (v = new THREE.Vector3()) => v.set(0, 0, -1).applyQuaternion(group.quaternion),
-    // input: { thrust, brake, yaw, pitch, turbo } with yaw/pitch in -1..1
+    // input: { thrust, brake, yaw, pitch, lift, turbo } with yaw/pitch/lift in -1..1; rotations are local, so any direction in 3D is reachable
     fly(dt, input) {
       e.set(input.pitch * 1.3 * dt, input.yaw * 1.7 * dt, 0);
       group.quaternion.multiply(q.setFromEuler(e)).normalize();
@@ -105,6 +105,7 @@ export function createShip(scene) {
       roll += (-input.yaw * 0.6 - roll) * Math.min(1, dt * 5); // bank into turns
       model.rotation.z = roll;
       group.position.addScaledVector(ship.forward(forward), speed * dt);
+      if (input.lift) group.position.addScaledVector(forward.set(0, 1, 0).applyQuaternion(group.quaternion), input.lift * 1.5 * dt);
     },
     // steer smoothly towards a point (autopilot); returns the distance left
     steerTo(dt, target, cruise) {

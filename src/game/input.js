@@ -1,8 +1,8 @@
-// Keyboard + mouse (pointer lock) + touch joystick, merged into one flight input.
+// Mouse (steers towards the cursor) + keyboard + touch joystick, merged into one flight input.
 // One-shot actions (land, map, escape) go through callbacks.
-export function createInput(canvas, touch, { onLand, onMap, onEscape, canLock = () => true }) {
+export function createInput(canvas, touch, { onLand, onMap, onEscape, canSteer = () => true }) {
   const keys = new Set();
-  const aim = { x: 0, y: 0 }; // mouse movement, decays back to 0
+  const aim = { x: 0, y: 0, on: false }; // cursor offset from the screen centre, -1..1
   const stick = { x: 0, y: 0 };
   const held = { thrust: false, brake: false, turbo: false };
   const typing = () => ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
@@ -18,15 +18,15 @@ export function createInput(canvas, touch, { onLand, onMap, onEscape, canLock = 
   window.addEventListener('keyup', (e) => keys.delete(e.code));
   window.addEventListener('blur', () => keys.clear());
 
-  // click the view to steer with the mouse; Esc releases it (browser default)
-  canvas.addEventListener('click', () => {
-    if (canLock() && matchMedia('(pointer: fine)').matches && document.pointerLockElement !== canvas) canvas.requestPointerLock?.()?.catch?.(() => {});
+  // the ship turns towards the cursor while it is over the view (not over panels); touch uses the joystick
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    aim.x = (e.clientX / innerWidth) * 2 - 1;
+    aim.y = (e.clientY / innerHeight) * 2 - 1;
+    aim.on = true;
   });
-  document.addEventListener('mousemove', (e) => {
-    if (document.pointerLockElement !== canvas) return;
-    aim.x += e.movementX;
-    aim.y += e.movementY;
-  });
+  canvas.addEventListener('pointerleave', () => { aim.on = false; });
+  const dead = (v) => (Math.abs(v) < 0.12 ? 0 : (v - Math.sign(v) * 0.12) / 0.88); // centre of the screen = fly straight
 
   if (touch) {
     const knob = touch.stick.firstElementChild;
@@ -52,20 +52,19 @@ export function createInput(canvas, touch, { onLand, onMap, onEscape, canLock = 
 
   const k = (...codes) => codes.some((c) => keys.has(c));
   const clamp = (v) => Math.max(-1, Math.min(1, v));
+  const mouse = (axis) => (aim.on && canSteer() ? dead(aim[axis]) : 0);
   return {
     // true while the player is steering or throttling (cancels the autopilot)
-    get active() { return k('KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight') || held.thrust || held.brake || Math.hypot(stick.x, stick.y) > 0.2 || Math.hypot(aim.x, aim.y) > 40; },
-    read(dt) {
-      const decay = Math.exp(-dt * 7);
-      const state = {
-        thrust: k('KeyW', 'ArrowUp') || held.thrust,
-        brake: k('KeyS', 'ArrowDown') || held.brake,
+    get active() { return k('KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight') || held.thrust || held.brake || Math.hypot(stick.x, stick.y) > 0.2; },
+    read() {
+      return {
+        thrust: k('KeyW') || held.thrust,
+        brake: k('KeyS') || held.brake,
         turbo: k('ShiftLeft', 'ShiftRight') || held.turbo,
-        yaw: clamp((k('KeyA', 'ArrowLeft') ? 1 : 0) - (k('KeyD', 'ArrowRight') ? 1 : 0) - aim.x * 0.012 - stick.x),
-        pitch: clamp(-aim.y * 0.012 - stick.y),
+        yaw: clamp((k('KeyA', 'ArrowLeft') ? 1 : 0) - (k('KeyD', 'ArrowRight') ? 1 : 0) - mouse('x') - stick.x),
+        pitch: clamp((k('ArrowUp') ? 1 : 0) - (k('ArrowDown') ? 1 : 0) - mouse('y') - stick.y),
+        lift: (k('KeyR') ? 1 : 0) - (k('KeyF') ? 1 : 0), // straight up/down along the ship's own up
       };
-      aim.x *= decay; aim.y *= decay;
-      return state;
     },
   };
 }

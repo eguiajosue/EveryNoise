@@ -124,7 +124,7 @@ async function start() {
     onLand: () => game.land(),
     onMap: () => minimap.toggle(),
     onEscape: () => (minimap.open ? minimap.toggle(false) : game.leaveOrbit()),
-    canLock: () => game.mode !== 'orbit', // in orbit, dragging rotates the view instead
+    canSteer: () => game.mode === 'flight', // in orbit the mouse rotates the view instead
   });
   $('t-map').addEventListener('click', () => minimap.toggle());
 

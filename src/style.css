@@ -47,6 +47,46 @@ h1 span { color: var(--neon2); text-shadow: 0 0 12px var(--neon2); }
 }
 #search input:focus { border-color: var(--neon); box-shadow: 0 0 14px rgba(0, 240, 255, 0.45); }
 
+#filters { position: fixed; top: 64px; left: 16px; bottom: 56px; z-index: 6; display: flex; flex-direction: column; align-items: flex-start; pointer-events: none; }
+#filters-toggle {
+  pointer-events: auto; padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(0, 240, 255, 0.4);
+  background: var(--glass); color: var(--text); font-size: 13px; cursor: pointer; backdrop-filter: blur(8px);
+}
+.filters-body {
+  display: none; pointer-events: auto; margin-top: 8px; width: 270px; max-height: 100%; overflow: hidden; flex-direction: column;
+  background: var(--glass); border: 1px solid rgba(0, 240, 255, 0.25); border-radius: 14px; backdrop-filter: blur(12px);
+}
+#filters.open .filters-body { display: flex; }
+.filters-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+.filters-head button { background: none; border: 0; color: var(--neon); cursor: pointer; font-size: 12px; }
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.tree { overflow-y: auto; padding: 6px 4px 10px; scrollbar-width: thin; }
+.tree ul { padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, 0.06); margin-left: 10px; }
+.tree .row { display: flex; align-items: center; border-radius: 8px; }
+.tree .row.active { background: rgba(0, 240, 255, 0.16); box-shadow: inset 0 0 0 1px rgba(0, 240, 255, 0.5); }
+.tree button { background: none; border: 0; color: var(--text); cursor: pointer; font: inherit; }
+.tree .exp { width: 20px; flex: none; color: var(--muted); font-size: 11px; padding: 4px 0; }
+.tree .name { flex: 1; display: flex; align-items: center; gap: 7px; padding: 4px 6px 4px 0; text-align: left; font-size: 13px; min-width: 0; }
+.tree .name:hover .txt, .tree .name:focus-visible .txt { color: var(--neon); }
+.tree .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.tree small { margin-left: auto; color: var(--muted); font-size: 11px; }
+.tree > li > .row .name { font-weight: 600; }
+
+#crumbs {
+  position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center;
+  max-width: calc(100vw - 32px); padding: 6px 8px 6px 14px; border-radius: 999px; background: var(--glass); border: 1px solid rgba(0, 240, 255, 0.35); backdrop-filter: blur(10px);
+  font-size: 13px;
+}
+#crumbs[hidden] { display: none; }
+#crumbs button { background: none; border: 0; color: var(--text); cursor: pointer; font: inherit; padding: 2px 4px; }
+#crumbs button:nth-last-child(2) { color: var(--neon); font-weight: 700; text-shadow: 0 0 8px var(--neon); }
+#crumbs .sep { color: var(--muted); }
+#crumbs .clear { color: var(--muted); margin-left: 4px; }
+
+.label.family { font-size: 22px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
+#labels.focus .label:not(.family) { filter: blur(1.5px); }
+
 #hint { position: fixed; bottom: 34px; left: 0; right: 0; text-align: center; margin: 0 16px; font-size: 13px; color: var(--muted); pointer-events: none; transition: opacity 0.6s; }
 kbd { border: 1px solid var(--muted); border-radius: 4px; padding: 0 4px; font-size: 11px; }
 #credits { position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 11px; color: #4d5b70; }
@@ -99,4 +139,7 @@ kbd { border: 1px solid var(--muted); border-radius: 4px; padding: 0 4px; font-s
   #search { margin-left: 0; width: 100%; }
   #search input { width: 100%; }
   #hint { font-size: 12px; }
+  #filters { top: 108px; bottom: auto; }
+  .filters-body { width: calc(100vw - 32px); max-height: 50vh; }
+  #crumbs { top: auto; bottom: 64px; }
 }

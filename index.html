@@ -22,6 +22,19 @@
       </form>
     </header>
 
+    <aside id="filters" class="open" aria-label="Filtrar por género">
+      <button id="filters-toggle" type="button" aria-label="Mostrar u ocultar géneros">☰ Géneros</button>
+      <div class="filters-body">
+        <div class="filters-head">
+          <span>Géneros generales</span>
+          <button id="filters-all" type="button">Ver todos</button>
+        </div>
+        <ul id="tree" class="tree"></ul>
+      </div>
+    </aside>
+
+    <nav id="crumbs" hidden aria-label="Ruta del género"></nav>
+
     <p id="hint">Pasa el mouse sobre un género para viajar hacia él · Arrastra para rotar · Rueda para acercar · <kbd>Esc</kbd> para salir</p>
 
     <section id="player-panel" hidden aria-live="polite">

@@ -38,7 +38,8 @@ export function createInteraction({ camera, controls, network, canvas, cursorEl,
     let best = -1, bestScore = 1;
     for (let i = 0; i < count; i++) {
       const d = screen[i * 3 + 2];
-      if (d <= 0 || d > 35) continue;
+      if (d <= 0 || d > 70) continue;
+      if (network.filter >= 0 && genres[i].family !== network.filter) continue;
       const r = 12 + (radii[i] * focal) / d; // magnet radius in px
       const dist = Math.hypot(screen[i * 3] - px, screen[i * 3 + 1] - py);
       const s = dist / r + d * 0.004; // slight preference for closer nodes
@@ -47,7 +48,8 @@ export function createInteraction({ camera, controls, network, canvas, cursorEl,
     return best;
   }
 
-  function flyTo(i, dist = FOCUS_DIST, done = () => onSelect(i)) {
+  // focus=true: zoom in and open the player; false: just frame the orb (filters / search).
+  function flyTo(i, dist = FOCUS_DIST, done = () => onSelect(i), focus = true) {
     const target = network.position(i);
     const dir = camera.position.clone().sub(controls.target).normalize();
     if (!isFinite(dir.x)) dir.set(0, 0, 1);
@@ -56,7 +58,8 @@ export function createInteraction({ camera, controls, network, canvas, cursorEl,
       fromPos: camera.position.clone(), fromTarget: controls.target.clone(),
       toPos: target.clone().addScaledVector(dir, dist), toTarget: target, done,
     };
-    focused = i;
+    if (focus) focused = i;
+    else if (focused >= 0) { onExit(); focused = -1; }
     pointer.moved = false;
     controls.autoRotate = false;
     controls.enabled = false;
@@ -64,10 +67,7 @@ export function createInteraction({ camera, controls, network, canvas, cursorEl,
 
   function exit() {
     if (focused < 0) return;
-    const i = focused;
-    onExit();
-    flyTo(i, 9, () => {});
-    focused = -1;
+    flyTo(focused, 9, () => {}, false);
     controls.autoRotate = true;
   }
 
@@ -80,8 +80,12 @@ export function createInteraction({ camera, controls, network, canvas, cursorEl,
     canvas.style.cursor = i >= 0 ? 'pointer' : '';
   }
 
+  const frame = (i, dist) => flyTo(i, dist, () => { controls.autoRotate = false; }, false);
+
   return {
     flyTo,
+    frame,
+    get focused() { return focused; },
     exit,
     get hovered() { return hovered; },
     get flying() { return !!fly; },

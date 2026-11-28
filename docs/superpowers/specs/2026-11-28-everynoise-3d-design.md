@@ -109,3 +109,16 @@ tests/music.test.js      prueba de la cadena de búsqueda con APIs simuladas (no
 
 ## A criterio del constructor
 Colores exactos del bloom, curvas de easing, tamaños de nodo y etiqueta, y el estilo visual del panel.
+
+## Cambio 2 (pedido por el usuario): sectores, filtros, brillo y desenfoque
+- La red se divide en **19 sectores** (géneros generales: Metal, Rock, Pop, Hip Hop, Electrónica, Latina…),
+  definidos en `scripts/families.py` por palabras clave. Los géneros sin coincidencia toman el sector
+  mayoritario de sus vecinos en el mapa sonoro original.
+- **Jerarquía por nombre:** el padre de un género es el género más largo del mismo sector contenido en su
+  nombre (*depressive black metal → black metal → metal*). Cada sector es una "neurona": su núcleo al centro
+  y las ramas hacia afuera. Las conexiones son padre↔hijo, más 2 enlaces entre núcleos vecinos. Esto
+  reemplaza la conexión por vecinos cercanos (kNN) y el mapa x/y del original.
+- **Panel de filtros** (árbol perezoso) y buscador: atenúan los demás sectores, muestran la ruta y hacen
+  resplandecer la orbe elegida con un pulso suave; la cámara la encuadra sin abrir el reproductor.
+- **Orbes** con iluminación (MeshStandardMaterial) y bloom suave (umbral 0.55) para que no deslumbren.
+- **Profundidad de campo** (BokehPass) solo mientras se hace zoom a una orbe: el fondo se difumina.

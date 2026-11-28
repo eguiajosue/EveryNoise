@@ -4,6 +4,7 @@ import { createNetwork } from './network.js';
 import { createLabels } from './labels.js';
 import { createInteraction } from './interaction.js';
 import { createPlayer } from './player.js';
+import { createFilters } from './filters.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -15,14 +16,15 @@ async function start() {
     $('enter').textContent = 'Tu navegador no soporta WebGL';
     return;
   }
-  const { scene, camera, controls, render } = ctx;
+  const { scene, camera, controls, render, setFocus } = ctx;
+  if (window.innerWidth < window.innerHeight) camera.position.multiplyScalar(1.7); // portrait: start further out
 
   const data = await fetch(`${import.meta.env.BASE_URL}genres.json`).then((r) => r.json());
   const network = createNetwork(data, scene);
   const labels = createLabels($('labels'), network);
   $('count').textContent = `${network.count.toLocaleString('es')} géneros`;
   $('intro-count').textContent = network.count.toLocaleString('es');
-  $('genre-list').append(...network.genres.map((g) => new Option(g.name)));
+  $('genre-list').append(...network.families.map((f) => new Option(f.name)), ...network.genres.map((g) => new Option(g.name)));
 
   const player = createPlayer(scene, camera, {
     panel: $('player-panel'), cover: $('pp-cover'), genre: $('pp-genre'), title: $('pp-title'), artist: $('pp-artist'),
@@ -39,11 +41,34 @@ async function start() {
     onExit: () => player.close(),
   });
 
+  // Picking a genre in the tree or the search: filter its sector, make the orb glow and frame it.
+  const pick = (i) => {
+    const g = network.genres[i];
+    network.setFilter(g.family);
+    network.setSelected(i);
+    filters.show(i);
+    interaction.frame(i, network.hubs.has(i) ? 14 : 3.2);
+    $('hint').style.opacity = '0';
+  };
+  const clearFilter = () => {
+    network.setFilter(-1);
+    network.setSelected(-1);
+    filters.clear();
+    interaction.exit();
+    controls.autoRotate = true;
+  };
+  const filters = createFilters({ panel: $('filters'), tree: $('tree'), crumbs: $('crumbs'), network, onPick: pick, onClear: clearFilter });
+  if (window.innerWidth < 600) $('filters').classList.remove('open');
+
   const byName = new Map(network.genres.map((g, i) => [g.name.toLowerCase(), i]));
-  $('search').addEventListener('submit', (e) => e.preventDefault());
+  network.families.forEach((f) => byName.set(f.name.toLowerCase(), f.hub));
+  $('search').addEventListener('submit', (e) => {
+    e.preventDefault();
+    $('search-input').dispatchEvent(new Event('change'));
+  });
   $('search-input').addEventListener('change', (e) => {
     const i = byName.get(e.target.value.trim().toLowerCase());
-    if (i !== undefined) { interaction.flyTo(i); e.target.blur(); }
+    if (i !== undefined) { pick(i); e.target.blur(); }
   });
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'BUTTON') {
@@ -62,7 +87,7 @@ async function start() {
   }, { once: true });
 
   // Expose a small hook for automated checks.
-  window.__app = { network, interaction, player, camera, controls };
+  window.__app = { network, interaction, player, camera, controls, pick };
 
   let lastT = performance.now();
   renderer_loop();
@@ -77,6 +102,8 @@ async function start() {
     network.project(camera, window.innerWidth, window.innerHeight);
     interaction.update(dt, now);
     const avoid = player.update(dt, t);
+    const f = interaction.focused;
+    setFocus(f >= 0 && !interaction.flying ? camera.position.distanceTo(network.position(f)) : 0, dt);
     labels.update(now, window.innerWidth, window.innerHeight, interaction.hovered, avoid);
     network.update(t);
     render();

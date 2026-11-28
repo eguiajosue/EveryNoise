@@ -99,15 +99,12 @@ export function createPlayer(scene, camera, ui) {
     if (audio.paused) { ctx?.resume(); audio.play().catch(() => {}); } else audio.pause();
   }
 
-  // disc: false = only the docked panel (previews of genres discovered in flight)
-  async function open(genre, position, color, { disc = true } = {}) {
+  async function open(genre, position, color) {
     const my = ++token;
     current = null;
     for (const a of [fx, plain]) a.pause();
     anchor.copy(position);
-    group.visible = disc;
-    ui.panel.classList.toggle('docked', !disc);
-    if (!disc) ui.panel.style.transform = '';
+    group.visible = true;
     openT = 0;
     glowMat.color.copy(color);
     coverMat.map = genreTexture(genre.name, color);
@@ -203,7 +200,7 @@ export function createPlayer(scene, camera, ui) {
     return avoid;
   }
 
-  return { open, close, toggle, unlock, update, get playing() { return !!current?.preview && !audio.paused; } };
+  return { open, close, toggle, unlock, update };
 }
 
 function grooveTexture() {

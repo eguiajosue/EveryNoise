@@ -41,11 +41,27 @@ async function start() {
 
   const { genres, families, count, hubs } = network;
   const discovery = createDiscovery(genres.map((g) => g.name));
-  for (let i = 0; i < count; i++) if (!discovery.has(i) && !hubs.has(i)) network.setKnown(i, 0); // galaxy cores are landmarks
-  const labels = createLabels($('labels'), network, (i) => discovery.has(i));
+  // "Todo descubierto": everything shown as known; real progress keeps being saved underneath
+  const REVEAL_KEY = 'everynoise3d:revealAll';
+  let revealAll = false;
+  try { revealAll = localStorage.getItem(REVEAL_KEY) === '1'; } catch { /* storage blocked: default to exploring */ }
+  const known = (i) => revealAll || discovery.has(i) || hubs.has(i); // galaxy cores are landmarks
   const total = count.toLocaleString('es');
-  const showFound = () => { $('g-found').textContent = `${discovery.count.toLocaleString('es')} / ${total} descubiertos`; };
-  showFound();
+  const showFound = () => {
+    $('g-found').textContent = revealAll ? 'Universo completo' : `${discovery.count.toLocaleString('es')} / ${total} descubiertos`;
+    $('g-reveal').textContent = revealAll ? 'Modo exploración' : 'Ver todo descubierto';
+  };
+  const setReveal = (on) => {
+    revealAll = on;
+    try { localStorage.setItem(REVEAL_KEY, on ? '1' : '0'); } catch { /* not remembered, still applied */ }
+    for (let i = 0; i < count; i++) network.setKnown(i, known(i));
+    $('reveal').checked = on;
+    showFound();
+  };
+  setReveal(revealAll);
+  $('reveal').addEventListener('change', (e) => setReveal(e.target.checked));
+  $('g-reveal').addEventListener('click', () => setReveal(!revealAll));
+  const labels = createLabels($('labels'), network, known);
   $('count').textContent = `${total} géneros`;
   $('intro-count').textContent = total;
   $('genre-list').append(...families.map((f) => new Option(f.name)), ...genres.map((g) => new Option(g.name)));
@@ -63,7 +79,6 @@ async function start() {
     while ($('toasts').children.length > 3) $('toasts').lastChild.remove();
   };
   const escape = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-  let lastPreview = -1e9;
 
   const modeNames = { flight: 'Vuelo', auto: 'Piloto automático', orbit: 'En órbita' };
   const reticle = $('reticle');
@@ -72,12 +87,7 @@ async function start() {
     onDiscover: (i) => {
       network.setKnown(i, 1);
       showFound();
-      toast(`Descubriste <b>${escape(genres[i].name)}</b> · ${escape(families[genres[i].family].name)}`);
-      // a preview of what you just found, unless something is already playing
-      if (game.mode === 'flight' && !player.playing && performance.now() - lastPreview > 12000) {
-        lastPreview = performance.now();
-        player.open(genres[i], network.position(i), network.colors[i], { disc: false });
-      }
+      if (!revealAll) toast(`Descubriste <b>${escape(genres[i].name)}</b> · ${escape(families[genres[i].family].name)}`);
     },
     onOrbit: (i) => {
       $('hint').style.opacity = '0';
@@ -97,15 +107,14 @@ async function start() {
       reticle.hidden = target < 0 || s[target * 3 + 2] <= 0;
       if (reticle.hidden) return;
       reticle.style.transform = `translate(${s[target * 3]}px, ${s[target * 3 + 1]}px)`;
-      const known = discovery.has(target) || hubs.has(target);
-      reticle.querySelector('.r-name').textContent = known ? genres[target].name : 'Señal desconocida';
+      reticle.querySelector('.r-name').textContent = known(target) ? genres[target].name : 'Señal desconocida';
       const d = network.position(target).distanceTo(game.ship.position);
       reticle.querySelector('.r-hint').textContent = mode === 'auto' ? `${d.toFixed(1)} u · en camino` : d < 6 ? `${d.toFixed(1)} u · E para orbitar` : `${d.toFixed(1)} u`;
     },
   });
 
   const minimap = createMinimap({
-    radar: $('radar'), map: $('map-canvas'), mapPanel: $('map'), network, discovery, ship: game.ship,
+    radar: $('radar'), map: $('map-canvas'), mapPanel: $('map'), network, known, ship: game.ship,
     onPickGalaxy: (gi) => game.autopilot(families[gi].hub),
   });
   const input = createInput($('scene'), {

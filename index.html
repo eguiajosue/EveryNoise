@@ -42,6 +42,7 @@
       <div id="g-mode">Vuelo</div>
       <div id="g-speed">0.0 u/s</div>
       <div id="g-found"></div>
+      <button id="g-reveal" type="button"></button>
     </div>
     <div id="toasts" aria-live="polite"></div>
     <canvas id="radar" aria-label="Radar"></canvas>
@@ -81,6 +82,7 @@
         <p>Un universo de <strong id="intro-count">6,291</strong> géneros musicales. Cada galaxia es un género general, cada sistema solar un subgénero y cada estrella un sonido por descubrir.</p>
         <div id="loading"><div id="loading-bar"></div></div>
         <p id="loading-text">Cargando…</p>
+        <label class="reveal"><input type="checkbox" id="reveal" /> No quiero explorar: mostrar todo el universo ya descubierto</label>
         <button id="enter" type="button" disabled>Cargando…</button>
         <ul class="controls">
           <li><kbd>Clic</kbd> pilotar con el mouse · <kbd>Esc</kbd> soltarlo</li>

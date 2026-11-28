@@ -131,7 +131,7 @@ kbd { border: 1px solid var(--muted); border-radius: 4px; padding: 0 4px; font-s
 }
 
 /* --- game HUD --- */
-#game-hud { position: fixed; right: 16px; top: 64px; z-index: 6; text-align: right; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 8px rgba(0, 240, 255, 0.6); }
+#game-hud { position: fixed; right: 16px; top: 64px; z-index: 6; text-align: right; font-variant-numeric: tabular-nums; pointer-events: none; display: flex; flex-direction: column; align-items: flex-end; text-shadow: 0 0 8px rgba(0, 240, 255, 0.6); }
 #g-mode { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--neon2); }
 #g-speed { font-size: 22px; font-weight: 700; }
 #g-found { font-size: 12px; color: var(--muted); }
@@ -156,7 +156,6 @@ kbd { border: 1px solid var(--muted); border-radius: 4px; padding: 0 4px; font-s
 #map canvas { width: min(90vw, 80vh); height: min(90vw, 80vh); cursor: pointer; }
 #map p { color: var(--muted); font-size: 13px; margin: 8px 16px; text-align: center; }
 
-#player-panel.docked { left: 50%; top: auto; bottom: 40px; transform: translateX(-50%) !important; }
 
 #loading { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 18px; }
 #loading-bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--neon), var(--neon2)); transition: width 0.3s; }
@@ -179,3 +178,6 @@ kbd { border: 1px solid var(--muted); border-radius: 4px; padding: 0 4px; font-s
   #game-hud { top: 108px; }
   #orbit-hint { top: 160px; }
 }
+#g-reveal { pointer-events: auto; margin-top: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(0, 240, 255, 0.4); background: var(--glass); color: var(--neon); font-size: 11px; cursor: pointer; }
+.reveal { display: block; margin-top: 14px; color: var(--text); font-size: 13px; cursor: pointer; }
+.reveal input { accent-color: var(--neon); vertical-align: middle; }

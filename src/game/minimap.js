@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const RADAR_RANGE = 10; // world units shown around the ship
 
 // Corner radar (ship-relative, forward = up) and a full universe map toggled with M.
-export function createMinimap({ radar, map, mapPanel, network, discovery, ship, onPickGalaxy }) {
+export function createMinimap({ radar, map, mapPanel, network, known, ship, onPickGalaxy }) {
   const rc = radar.getContext('2d'), mc = map.getContext('2d');
   const { galaxies, genres, families, colors } = network;
   const inv = new THREE.Quaternion(), v = new THREE.Vector3(), w = new THREE.Vector3();
@@ -19,7 +19,7 @@ export function createMinimap({ radar, map, mapPanel, network, discovery, ship, 
   // galaxy names stay hidden until you discover something in them
   const found = () => {
     const per = families.map(() => 0);
-    genres.forEach((g, i) => discovery.has(i) && per[g.family]++);
+    genres.forEach((g, i) => known(i) && !network.hubs.has(i) && per[g.family]++);
     return per;
   };
 
@@ -49,8 +49,7 @@ export function createMinimap({ radar, map, mapPanel, network, discovery, ship, 
       for (const i of G.ids) {
         network.position(i, w).sub(ship.position).applyQuaternion(inv);
         if (Math.abs(w.x) > RADAR_RANGE || Math.abs(w.z) > RADAR_RANGE) continue;
-        const known = discovery.has(i) || network.hubs.has(i);
-        rc.fillStyle = known ? css(colors[i]) : 'rgba(120,130,150,0.45)';
+        rc.fillStyle = known(i) ? css(colors[i]) : 'rgba(120,130,150,0.45)';
         const x = R + w.x * s, y = R + w.z * s;
         rc.fillRect(x - dpr, y - dpr, (i === target ? 4 : 2) * dpr, (i === target ? 4 : 2) * dpr);
       }

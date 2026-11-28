@@ -3,6 +3,7 @@ import * as THREE from 'three';
 const DWELL_MS = 500;
 const FLY_S = 1.3;
 const FOCUS_DIST = 1.5;
+const ORBIT_EXIT = 3.2; // zooming out past this distance leaves the orbit
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 // Hover picking in screen space with a generous radius, which is what makes the cursor feel "magnetic".
@@ -25,9 +26,9 @@ export function createInteraction({ camera, controls, network, canvas, cursorEl,
     const d = pointer.down;
     pointer.down = null;
     if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) return; // it was a drag
+    if (focused >= 0) return; // in orbit: zoom out to pick another star
     const i = pick(e.clientX, e.clientY);
     if (i >= 0) flyTo(i);
-    else if (focused >= 0) exit();
   });
   controls.addEventListener('start', () => { dragging = true; });
   controls.addEventListener('end', () => { dragging = false; });
@@ -49,7 +50,7 @@ export function createInteraction({ camera, controls, network, canvas, cursorEl,
   }
 
   // focus=true: zoom in and open the player; false: just frame the orb (filters / search).
-  function flyTo(i, dist = FOCUS_DIST, done = () => onSelect(i), focus = true) {
+  function flyTo(i, dist = FOCUS_DIST, done = () => { controls.autoRotate = true; onSelect(i); }, focus = true) {
     const target = network.position(i);
     const dir = camera.position.clone().sub(controls.target).normalize();
     if (!isFinite(dir.x)) dir.set(0, 0, 1);
@@ -103,7 +104,8 @@ export function createInteraction({ camera, controls, network, canvas, cursorEl,
         }
       }
 
-      const canHover = pointer.inside && pointer.moved && !dragging && !fly && pointer.type !== 'touch';
+      if (focused >= 0 && !fly && camera.position.distanceTo(controls.target) > ORBIT_EXIT) exit();
+      const canHover = focused < 0 && pointer.inside && pointer.moved && !dragging && !fly && pointer.type !== 'touch';
       setHovered(canHover ? pick(pointer.x, pointer.y) : -1, now);
 
       // Magnetic cursor: glide towards the hovered node, fill the ring while dwelling.

@@ -13,11 +13,15 @@ npm test         # pruebas
 npm run build    # sitio estático en dist/
 ```
 
-Los datos (`public/genres.json`) se generan desde el HTML del espejo de Every Noise:
+Datos: `data/everynoise.json` (6,291 géneros de Every Noise, ya procesados) + géneros extra de
+MusicBrainz y Wikidata, hasta 10,000. Cada despliegue los descarga y arma `public/genres.json`:
 
 ```bash
-python3 scripts/extract.py ruta/a/index.html public/genres.json
+python3 scripts/fetch_extra.py data/extra.json   # opcional, necesita internet
+python3 scripts/extract.py                        # sectores, jerarquía y posiciones
 ```
+
+Para regenerar la base desde el HTML de Every Noise: `python3 scripts/extract.py --html ruta/a/index.html`.
 
 ## Publicación
 

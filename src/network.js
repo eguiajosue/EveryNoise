@@ -14,38 +14,33 @@ export function createNetwork(data, scene) {
   const famColors = families.map((f) => new THREE.Color(f.color));
   rows.forEach(([, x, y, z, color, pop, , , family], i) => {
     positions.set([x, y, z], i * 3);
-    radii[i] = hubs.has(i) ? 0.38 : 0.045 + pop * 0.07;
+    radii[i] = hubs.has(i) ? 0.16 : 0.025 + pop * 0.05;
     // Sector colour, nudged by the genre's own colour from Every Noise so neighbours differ a little.
     colors.push(famColors[family].clone().lerp(new THREE.Color(color), 0.25).multiplyScalar(0.85));
   });
 
-  // Orbs: lit spheres, so they read as orbs without blowing out the bloom.
-  scene.add(new THREE.AmbientLight(0xffffff, 0.9));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(0.4, 1, 0.8);
-  scene.add(sun, sun.target);
-  const mesh = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(1, 3),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.1 }),
-    count,
-  );
-  const m4 = new THREE.Matrix4();
+  // Stars: one point sprite each (bright core + soft halo, slight twinkle).
+  const starColor = new Float32Array(count * 3), starSize = new Float32Array(count);
+  const starGeom = new THREE.BufferGeometry();
+  starGeom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  starGeom.setAttribute('aColor', new THREE.BufferAttribute(starColor, 3));
+  starGeom.setAttribute('aSize', new THREE.BufferAttribute(starSize, 1));
+  const stars = new THREE.Points(starGeom, starMaterial());
+  stars.frustumCulled = false;
+  scene.add(stars);
+
   const tmpC = new THREE.Color();
   const white = new THREE.Color(0xffffff);
-  let filterFamily = -1, hovered = -1, selected = -1;
+  let filterFamily = -1, hovered = -1, selected = -1, focused = -1;
   const brightness = (i) => (filterFamily < 0 || genres[i].family === filterFamily ? 1 : DIM);
   function paint(i) {
-    const s = i === hovered ? 1.7 : i === selected ? 1.35 : 1;
-    const r = radii[i] * s;
-    m4.makeScale(r, r, r).setPosition(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2]);
-    mesh.setMatrixAt(i, m4);
+    // the focused star becomes the player's disc, so it is hidden
+    starSize[i] = i === focused ? 0 : radii[i] * 8 * (i === hovered ? 1.8 : i === selected ? 1.4 : 1);
     tmpC.copy(colors[i]).multiplyScalar(brightness(i));
     if (i === hovered || i === selected) tmpC.lerp(white, 0.35);
-    mesh.setColorAt(i, tmpC);
+    tmpC.toArray(starColor, i * 3);
   }
   for (let i = 0; i < count; i++) paint(i);
-  mesh.frustumCulled = false;
-  scene.add(mesh);
 
   const neighbours = Array.from({ length: count }, () => []);
   for (let e = 0; e < links.length; e += 2) {
@@ -70,8 +65,8 @@ export function createNetwork(data, scene) {
   scene.add(glow);
 
   const refresh = () => {
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor.needsUpdate = true;
+    starGeom.attributes.aColor.needsUpdate = true;
+    starGeom.attributes.aSize.needsUpdate = true;
   };
 
   function setHover(i) {
@@ -108,6 +103,14 @@ export function createNetwork(data, scene) {
     refresh();
   }
 
+  function setFocused(i) {
+    const prev = focused;
+    focused = i;
+    if (prev >= 0) paint(prev);
+    if (i >= 0) paint(i);
+    refresh();
+  }
+
   function setFilter(f) {
     if (f === filterFamily) return;
     filterFamily = f;
@@ -132,13 +135,16 @@ export function createNetwork(data, scene) {
   }
 
   return {
-    count, genres, families, hubs, positions, radii, colors, neighbours, screen, mesh,
-    setHover, setSelected, setFilter, project,
+    count, genres, families, hubs, positions, radii, colors, neighbours, screen,
+    setHover, setSelected, setFocused, setFilter, project,
     get filter() { return filterFamily; },
     get selected() { return selected; },
     position: (i, v = new THREE.Vector3()) => v.fromArray(positions, i * 3),
-    update(t) {
+    update(t, camera, heightPx) {
       lines.material.uniforms.uTime.value = t;
+      stars.material.uniforms.uTime.value = t;
+      // px per world unit at distance 1, so star sizes are in world units
+      stars.material.uniforms.uScale.value = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
       if (glow.visible) glow.scale.setScalar(radii[selected] * (7 + Math.sin(t * 3) * 1.5));
     },
   };
@@ -189,12 +195,44 @@ function createSynapses(positions, colors, links, genres) {
         float p = fract(uTime * (0.12 + 0.25 * vSeed) + vSeed * 7.0);
         if (vSeed > 0.5) p = 1.0 - p; // pulses travel both ways
         float g = smoothstep(0.12, 0.0, abs(vT - p));
-        gl_FragColor = vec4(vColor * (0.6 + g * 1.6), (0.14 + g * 0.5) * vFade);
+        gl_FragColor = vec4(vColor * (0.6 + g * 1.6), (0.05 + g * 0.35) * vFade);
       }`,
   });
   const lines = new THREE.LineSegments(g, material);
   lines.frustumCulled = false;
   return lines;
+}
+
+function starMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uScale: { value: 500 } },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */ `
+      attribute vec3 aColor; attribute float aSize;
+      uniform float uTime; uniform float uScale;
+      varying vec3 vColor; varying float vTwinkle;
+      void main() {
+        vColor = aColor;
+        vTwinkle = 0.8 + 0.2 * sin(uTime * 1.7 + position.x * 13.0 + position.y * 7.0);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = aSize > 0.0 ? max(2.0, aSize * uScale / -mv.z) : 0.0;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vColor; varying float vTwinkle;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        float core = smoothstep(0.28, 0.0, d);
+        float halo = exp(-d * d * 7.0) * 0.55;
+        float a = (core + halo) * vTwinkle;
+        if (a < 0.01) discard;
+        // the white core scales with the star's brightness, so filtered-out stars stay dim
+        vec3 white = vec3(min(1.0, 1.4 * max(vColor.r, max(vColor.g, vColor.b))));
+        gl_FragColor = vec4(mix(vColor, white, core * 0.75), a);
+      }`,
+  });
 }
 
 function glowTexture() {

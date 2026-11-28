@@ -13,7 +13,7 @@ export function createScene(canvas) {
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, 1, 0.01, 400);
-  camera.position.set(0, 4, 52);
+  camera.position.set(0, 3, 30);
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;

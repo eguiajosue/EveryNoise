@@ -16,7 +16,7 @@ async function start() {
     $('enter').textContent = 'Tu navegador no soporta WebGL';
     return;
   }
-  const { scene, camera, controls, render, setFocus } = ctx;
+  const { scene, camera, controls, render, setFocus, renderer } = ctx;
   if (window.innerWidth < window.innerHeight) camera.position.multiplyScalar(1.7); // portrait: start further out
 
   const data = await fetch(`${import.meta.env.BASE_URL}genres.json`).then((r) => r.json());
@@ -36,9 +36,15 @@ async function start() {
     camera, controls, network, canvas: $('scene'), cursorEl: $('cursor'),
     onSelect: (i) => {
       $('hint').style.opacity = '0';
+      $('orbit-hint').classList.add('on');
+      network.setFocused(i);
       player.open(network.genres[i], network.position(i), network.colors[i]);
     },
-    onExit: () => player.close(),
+    onExit: () => {
+      player.close();
+      network.setFocused(-1);
+      $('orbit-hint').classList.remove('on');
+    },
   });
 
   // Picking a genre in the tree or the search: filter its sector, make the orb glow and frame it.
@@ -105,7 +111,7 @@ async function start() {
     const f = interaction.focused;
     setFocus(f >= 0 && !interaction.flying ? camera.position.distanceTo(network.position(f)) : 0, dt);
     labels.update(now, window.innerWidth, window.innerHeight, interaction.hovered, avoid);
-    network.update(t);
+    network.update(t, camera, window.innerHeight * renderer.getPixelRatio());
     render();
   }
 }

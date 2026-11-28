@@ -160,7 +160,7 @@ export function createPlayer(scene, camera, ui) {
     right.set(1, 0, 0).applyQuaternion(camera.quaternion);
     const dist = camera.position.distanceTo(anchor);
     const scale = THREE.MathUtils.clamp(dist / 1.5, 0.2, 6) * 0.6;
-    group.position.copy(anchor).addScaledVector(right, scale * 1.05);
+    group.position.copy(anchor); // the disc sits where the star was
     group.position.y += Math.sin(t * 1.6) * 0.012 * scale;
     group.quaternion.copy(camera.quaternion);
     group.scale.setScalar(scale * Math.max(0.001, k));

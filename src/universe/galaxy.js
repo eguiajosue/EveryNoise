@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { shapePoint, kelvinToRGB, rng } from './layout.js';
+import { dustBuffers } from './dust.js';
 
 // Soft round sprite for dust/gas, sized in world units (uScale = px per unit at distance 1).
 function dustMaterial(blending, uniforms) {
@@ -73,7 +74,8 @@ function coreTexture() {
   return coreTex;
 }
 
-// Dust, dark lanes, H-II nebulae and the core glow of one galaxy. `quality` 0..1 scales particle counts.
+// Dust, dark lanes, H-II nebulae and the core glow of one galaxy. Starts with light dust; setDetail()
+// swaps in full-detail buffers (built in a Web Worker), dropDetail() goes back to save memory.
 export function createGalaxyVisuals(galaxy, familyColor, uniforms, quality = 1) {
   const group = new THREE.Group();
   const r = rng(galaxy.seed + 1);
@@ -81,42 +83,24 @@ export function createGalaxyVisuals(galaxy, familyColor, uniforms, quality = 1) 
   const tint = new THREE.Color(familyColor);
   const warm = new THREE.Color(...kelvinToRGB(4200)), cool = new THREE.Color(...kelvinToRGB(11000)), hii = new THREE.Color(1, 0.42, 0.62);
 
-  const points = (count, make, blending) => {
-    const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), size = new Float32Array(count), alpha = new Float32Array(count);
-    const c = new THREE.Color();
-    for (let k = 0; k < count; k++) make(k, pos, col, size, alpha, c);
+  const points = (b, blending) => {
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
-    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-    geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha, 1));
+    geo.setAttribute('position', new THREE.BufferAttribute(b.pos, 3));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(b.col, 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(b.size, 1));
+    geo.setAttribute('aAlpha', new THREE.BufferAttribute(b.alpha, 1));
     const p = new THREE.Points(geo, dustMaterial(blending, uniforms));
     p.frustumCulled = false;
     return p;
   };
-
-  // glowing dust: warm towards the core, blue in the arms, a touch of the galaxy's own colour
-  const n = Math.floor((2500 + R * R * 30) * quality);
-  group.add(points(n, (k, pos, col, size, alpha, c) => {
-    const p = shapePoint(galaxy.type, R, r);
-    pos.set(p, k * 3);
-    const t = Math.min(1, Math.hypot(...p) / R);
-    c.copy(warm).lerp(cool, t).lerp(tint, 0.25);
-    if (r() < 0.04 && t > 0.3) c.copy(hii);
-    c.toArray(col, k * 3);
-    size[k] = 0.25 + r() * 0.5 + (1 - t) * 0.5;
-    alpha[k] = (0.012 + r() * 0.025) * Math.sqrt(3000 / n); // keep total brightness similar for big galaxies
-  }, THREE.AdditiveBlending));
-
-  // dark dust lanes on the inner edge of the arms (normal blending darkens what is behind)
-  if (!['elliptical'].includes(galaxy.type)) {
-    group.add(points(Math.floor(n * 0.2), (k, pos, col, size, alpha) => {
-      pos.set(shapePoint(galaxy.type, R * 0.95, r, 1), k * 3);
-      col.set([0.04, 0.025, 0.02], k * 3);
-      size[k] = 0.6 + r() * 0.8;
-      alpha[k] = 0.18;
-    }, THREE.NormalBlending));
-  }
+  let dust = [];
+  const setDust = ({ glow, dark }) => {
+    dust.forEach((p) => { group.remove(p); p.geometry.dispose(); p.material.dispose(); });
+    dust = [points(glow, THREE.AdditiveBlending), ...(dark ? [points(dark, THREE.NormalBlending)] : [])];
+    group.add(...dust);
+  };
+  const LOW = 0.12 * quality;
+  setDust(dustBuffers(galaxy, tint.toArray(), LOW));
 
   // emission nebulae
   const nebCount = Math.floor((6 + R) * quality);
@@ -138,6 +122,9 @@ export function createGalaxyVisuals(galaxy, familyColor, uniforms, quality = 1) 
 
   return {
     group,
+    tint: tint.toArray(),
+    setDetail: setDust,
+    dropDetail: () => setDust(dustBuffers(galaxy, tint.toArray(), LOW)),
     setDim(d) {
       group.children.forEach((o) => o.isSprite && (o.material.opacity = o.userData.baseOpacity * d));
     },

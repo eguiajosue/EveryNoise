@@ -21,21 +21,6 @@ a { color: var(--neon); }
   text-shadow: 0 0 6px currentColor, 0 0 2px #000; will-change: transform, opacity; transition: opacity 0.3s;
 }
 
-#cursor { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity 0.2s; z-index: 5; }
-#cursor.on { opacity: 1; }
-#cursor .ring {
-  --p: 0;
-  position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%;
-  background: conic-gradient(var(--neon) calc(var(--p) * 360deg), rgba(0, 240, 255, 0.15) 0);
-  -webkit-mask: radial-gradient(circle, transparent 19px, #000 20px);
-  mask: radial-gradient(circle, transparent 19px, #000 20px);
-  filter: drop-shadow(0 0 6px var(--neon));
-}
-#cursor .name {
-  position: absolute; left: 30px; top: -12px; white-space: nowrap; font-weight: 600; font-size: 15px;
-  color: #fff; text-shadow: 0 0 10px var(--neon), 0 0 3px #000;
-}
-
 #hud { position: fixed; top: 16px; left: 16px; right: 16px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; pointer-events: none; z-index: 6; }
 #hud h1 { margin: 0; font-size: 20px; letter-spacing: 0.08em; text-transform: uppercase; text-shadow: 0 0 12px var(--neon); }
 h1 span { color: var(--neon2); text-shadow: 0 0 12px var(--neon2); }
@@ -86,7 +71,7 @@ h1 span { color: var(--neon2); text-shadow: 0 0 12px var(--neon2); }
 
 #labels.focus .label:not(.family) { filter: blur(1.5px); }
 
-#orbit-hint { position: fixed; top: 112px; left: 0; right: 0; text-align: center; margin: 0 16px; font-size: 13px; color: var(--neon); text-shadow: 0 0 8px var(--neon); pointer-events: none; opacity: 0; transition: opacity 0.6s; }
+#orbit-hint { position: fixed; top: 104px; left: 0; right: 0; text-align: center; margin: 0 16px; font-size: 13px; color: var(--neon); text-shadow: 0 0 8px var(--neon); pointer-events: none; opacity: 0; transition: opacity 0.6s; }
 #orbit-hint.on { opacity: 0.85; }
 #hint { position: fixed; bottom: 34px; left: 0; right: 0; text-align: center; margin: 0 16px; font-size: 13px; color: var(--muted); pointer-events: none; transition: opacity 0.6s; }
 kbd { border: 1px solid var(--muted); border-radius: 4px; padding: 0 4px; font-size: 11px; }
@@ -143,4 +128,54 @@ kbd { border: 1px solid var(--muted); border-radius: 4px; padding: 0 4px; font-s
   #filters { top: 108px; bottom: auto; }
   .filters-body { width: calc(100vw - 32px); max-height: 50vh; }
   #crumbs { top: auto; bottom: 64px; }
+}
+
+/* --- game HUD --- */
+#game-hud { position: fixed; right: 16px; top: 64px; z-index: 6; text-align: right; font-variant-numeric: tabular-nums; pointer-events: none; text-shadow: 0 0 8px rgba(0, 240, 255, 0.6); }
+#g-mode { font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--neon2); }
+#g-speed { font-size: 22px; font-weight: 700; }
+#g-found { font-size: 12px; color: var(--muted); }
+
+#reticle { position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none; }
+#reticle .brackets { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border: 2px solid var(--neon); border-radius: 4px;
+  clip-path: polygon(0 0, 30% 0, 30% 12%, 12% 12%, 12% 30%, 0 30%, 0 70%, 12% 70%, 12% 88%, 30% 88%, 30% 100%, 0 100%, 0 0, 100% 0, 100% 30%, 88% 30%, 88% 12%, 70% 12%, 70% 0, 100% 0, 100% 100%, 70% 100%, 70% 88%, 88% 88%, 88% 70%, 100% 70%);
+  filter: drop-shadow(0 0 6px var(--neon)); animation: spin 6s linear infinite; }
+@keyframes spin { to { transform: rotate(90deg); } }
+#reticle .r-name { position: absolute; left: 24px; top: -18px; white-space: nowrap; font-weight: 700; text-shadow: 0 0 8px var(--neon), 0 0 2px #000; }
+#reticle .r-hint { position: absolute; left: 24px; top: 2px; white-space: nowrap; font-size: 12px; color: var(--neon); }
+
+#toasts { position: fixed; top: 110px; left: 50%; transform: translateX(-50%); z-index: 7; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.toast { padding: 6px 14px; border-radius: 999px; background: var(--glass); border: 1px solid rgba(0, 240, 255, 0.4); font-size: 13px; backdrop-filter: blur(8px); animation: toast 3s forwards; }
+.toast b { color: var(--neon); }
+@keyframes toast { 0% { opacity: 0; transform: translateY(-8px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+#radar { position: fixed; right: 16px; bottom: 40px; width: 170px; height: 170px; z-index: 6; border-radius: 50%; box-shadow: 0 0 18px rgba(0, 240, 255, 0.25); pointer-events: none; }
+
+#map { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(2, 3, 10, 0.86); backdrop-filter: blur(6px); }
+#map[hidden] { display: none; }
+#map canvas { width: min(90vw, 80vh); height: min(90vw, 80vh); cursor: pointer; }
+#map p { color: var(--muted); font-size: 13px; margin: 8px 16px; text-align: center; }
+
+#player-panel.docked { left: 50%; top: auto; bottom: 40px; transform: translateX(-50%) !important; }
+
+#loading { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 18px; }
+#loading-bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--neon), var(--neon2)); transition: width 0.3s; }
+#loading-text { font-size: 12px; }
+.controls { list-style: none; padding: 0; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.9; }
+
+#touch { display: none; }
+@media (pointer: coarse) {
+  #touch { display: block; }
+  #stick { position: fixed; left: 24px; bottom: 90px; width: 110px; height: 110px; border-radius: 50%; z-index: 7; touch-action: none;
+    background: rgba(0, 240, 255, 0.08); border: 1px solid rgba(0, 240, 255, 0.4); display: grid; place-items: center; }
+  #stick div { width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 240, 255, 0.35); box-shadow: 0 0 12px var(--neon); }
+  #touch .buttons { position: fixed; right: 16px; bottom: 220px; z-index: 7; display: grid; grid-template-columns: repeat(2, 52px); gap: 10px; }
+  #touch button { width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--neon); background: rgba(0, 240, 255, 0.12); color: var(--neon); font-size: 18px; touch-action: none; }
+  #hint { display: none; }
+  #radar { width: 120px; height: 120px; bottom: 90px; }
+}
+
+@media (max-width: 600px) {
+  #game-hud { top: 108px; }
+  #orbit-hint { top: 160px; }
 }

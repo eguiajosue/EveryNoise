@@ -1,8 +1,13 @@
 # Every Noise 3D
 
-Explora los 6,291 géneros de [Every Noise at Once](https://everynoise.com/) como una red neuronal 3D.
-Pasa el mouse sobre un género: la cámara viaja hacia él y un reproductor 3D toca un preview de 30 s
-(Deezer, con iTunes como respaldo).
+Pilotea una nave por un universo de géneros musicales: cada galaxia es un género general, cada sistema
+solar un subgénero y cada estrella un género por descubrir. Al entrar en órbita de una estrella, un disco 3D
+toca un preview de 30 s (Deezer, con iTunes como respaldo).
+
+**Controles:** clic en el espacio para pilotar con el mouse (Esc lo suelta) · W/S acelerar/frenar · A/D girar ·
+Shift turbo · E orbitar la estrella marcada · M mapa del universo · Espacio pausa la música. En celular: joystick y
+botones en pantalla. El árbol de géneros y el buscador funcionan como piloto automático. `?q=low` fuerza la
+calidad baja.
 
 ## Desarrollo
 

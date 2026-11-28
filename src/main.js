@@ -2,12 +2,17 @@ import './style.css';
 import { createScene } from './scene.js';
 import { createNetwork } from './network.js';
 import { createLabels } from './labels.js';
-import { createInteraction } from './interaction.js';
 import { createPlayer } from './player.js';
 import { createFilters } from './filters.js';
 import { createSky } from './universe/sky.js';
+import { createGame } from './game/game.js';
+import { createInput } from './game/input.js';
+import { createMinimap } from './game/minimap.js';
+import { createDiscovery } from './game/discovery.js';
 
 const $ = (id) => document.getElementById(id);
+const progress = (p, text) => { $('loading-bar').style.width = `${p}%`; $('loading-text').textContent = text; };
+const nextFrame = () => new Promise(requestAnimationFrame); // let the loading screen paint between steps
 
 async function start() {
   let ctx;
@@ -18,61 +23,120 @@ async function start() {
     return;
   }
   const { scene, camera, controls, render, setFocus, renderer, lowerQuality } = ctx;
+  const lowQ = new URLSearchParams(location.search).get('q') === 'low';
+  if (lowQ) lowerQuality();
   const frames = [];
-  let quality = 2;
-  if (window.innerWidth < window.innerHeight) camera.position.multiplyScalar(1.7); // portrait: start further out
+  let quality = lowQ ? 0 : 2;
 
+  progress(10, 'Descargando géneros…');
   const data = await fetch(`${import.meta.env.BASE_URL}genres.json`).then((r) => r.json());
+  progress(45, 'Generando el universo…');
+  await nextFrame();
   const sky = createSky();
+  if (lowQ) sky.material.uniforms.uSteps.value = 4;
   scene.add(sky);
-  const network = createNetwork(data, scene, { quality: window.innerWidth < 700 ? 0.5 : 1 });
-  const labels = createLabels($('labels'), network);
-  $('count').textContent = `${network.count.toLocaleString('es')} géneros`;
-  $('intro-count').textContent = network.count.toLocaleString('es');
-  $('genre-list').append(...network.families.map((f) => new Option(f.name)), ...network.genres.map((g) => new Option(g.name)));
+  const network = createNetwork(data, scene, { quality: lowQ || window.innerWidth < 700 ? 0.5 : 1 });
+  progress(80, 'Encendiendo estrellas…');
+  await nextFrame();
+
+  const { genres, families, count, hubs } = network;
+  const discovery = createDiscovery(genres.map((g) => g.name));
+  for (let i = 0; i < count; i++) if (!discovery.has(i) && !hubs.has(i)) network.setKnown(i, 0); // galaxy cores are landmarks
+  const labels = createLabels($('labels'), network, (i) => discovery.has(i));
+  const total = count.toLocaleString('es');
+  const showFound = () => { $('g-found').textContent = `${discovery.count.toLocaleString('es')} / ${total} descubiertos`; };
+  showFound();
+  $('count').textContent = `${total} géneros`;
+  $('intro-count').textContent = total;
+  $('genre-list').append(...families.map((f) => new Option(f.name)), ...genres.map((g) => new Option(g.name)));
 
   const player = createPlayer(scene, camera, {
     panel: $('player-panel'), cover: $('pp-cover'), genre: $('pp-genre'), title: $('pp-title'), artist: $('pp-artist'),
     bar: $('pp-bar'), source: $('pp-source'), toggle: $('pp-toggle'), close: $('pp-close'),
-    onClose: () => interaction.exit(),
+    onClose: () => (game.mode === 'orbit' ? game.leaveOrbit() : player.close()),
   });
 
-  const interaction = createInteraction({
-    camera, controls, network, canvas: $('scene'), cursorEl: $('cursor'),
-    onSelect: (i) => {
+  const toast = (html) => {
+    const el = Object.assign(document.createElement('div'), { className: 'toast', innerHTML: html });
+    $('toasts').prepend(el);
+    setTimeout(() => el.remove(), 3000);
+    while ($('toasts').children.length > 3) $('toasts').lastChild.remove();
+  };
+  const escape = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  let lastPreview = -1e9;
+
+  const modeNames = { flight: 'Vuelo', auto: 'Piloto automático', orbit: 'En órbita' };
+  const reticle = $('reticle');
+  const game = createGame({
+    scene, camera, controls, network, discovery,
+    onDiscover: (i) => {
+      network.setKnown(i, 1);
+      showFound();
+      toast(`Descubriste <b>${escape(genres[i].name)}</b> · ${escape(families[genres[i].family].name)}`);
+      // a preview of what you just found, unless something is already playing
+      if (game.mode === 'flight' && !player.playing && performance.now() - lastPreview > 12000) {
+        lastPreview = performance.now();
+        player.open(genres[i], network.position(i), network.colors[i], { disc: false });
+      }
+    },
+    onOrbit: (i) => {
       $('hint').style.opacity = '0';
       $('orbit-hint').classList.add('on');
       network.setFocused(i);
-      player.open(network.genres[i], network.position(i), network.colors[i]);
+      player.open(genres[i], network.position(i), network.colors[i]);
     },
-    onExit: () => {
+    onLeaveOrbit: () => {
       player.close();
       network.setFocused(-1);
       $('orbit-hint').classList.remove('on');
     },
+    hud: (mode, speed, target) => {
+      $('g-mode').textContent = modeNames[mode];
+      $('g-speed').textContent = `${Math.abs(speed).toFixed(1)} u/s`;
+      const s = network.screen;
+      reticle.hidden = target < 0 || s[target * 3 + 2] <= 0;
+      if (reticle.hidden) return;
+      reticle.style.transform = `translate(${s[target * 3]}px, ${s[target * 3 + 1]}px)`;
+      const known = discovery.has(target) || hubs.has(target);
+      reticle.querySelector('.r-name').textContent = known ? genres[target].name : 'Señal desconocida';
+      const d = network.position(target).distanceTo(game.ship.position);
+      reticle.querySelector('.r-hint').textContent = mode === 'auto' ? `${d.toFixed(1)} u · en camino` : d < 6 ? `${d.toFixed(1)} u · E para orbitar` : `${d.toFixed(1)} u`;
+    },
   });
 
-  // Picking a genre in the tree or the search: filter its sector, make the orb glow and frame it.
+  const minimap = createMinimap({
+    radar: $('radar'), map: $('map-canvas'), mapPanel: $('map'), network, discovery, ship: game.ship,
+    onPickGalaxy: (gi) => game.autopilot(families[gi].hub),
+  });
+  const input = createInput($('scene'), {
+    stick: $('stick'), land: $('t-land'),
+    buttons: { thrust: $('t-thrust'), brake: $('t-brake'), turbo: $('t-turbo') },
+  }, {
+    onLand: () => game.land(),
+    onMap: () => minimap.toggle(),
+    onEscape: () => (minimap.open ? minimap.toggle(false) : game.leaveOrbit()),
+    canLock: () => game.mode !== 'orbit', // in orbit, dragging rotates the view instead
+  });
+  $('t-map').addEventListener('click', () => minimap.toggle());
+
+  // The genre tree and the search are the autopilot: filter the galaxy, make the star glow, fly there.
   const pick = (i) => {
-    const g = network.genres[i];
-    network.setFilter(g.family);
+    network.setFilter(genres[i].family);
     network.setSelected(i);
     filters.show(i);
-    interaction.frame(i, network.frameDistance(i));
+    game.autopilot(i);
     $('hint').style.opacity = '0';
   };
   const clearFilter = () => {
     network.setFilter(-1);
     network.setSelected(-1);
     filters.clear();
-    interaction.exit();
-    controls.autoRotate = true;
   };
   const filters = createFilters({ panel: $('filters'), tree: $('tree'), crumbs: $('crumbs'), network, onPick: pick, onClear: clearFilter });
   if (window.innerWidth < 600) $('filters').classList.remove('open');
 
-  const byName = new Map(network.genres.map((g, i) => [g.name.toLowerCase(), i]));
-  network.families.forEach((f) => byName.set(f.name.toLowerCase(), f.hub));
+  const byName = new Map(genres.map((g, i) => [g.name.toLowerCase(), i]));
+  families.forEach((f) => byName.set(f.name.toLowerCase(), f.hub));
   $('search').addEventListener('submit', (e) => {
     e.preventDefault();
     $('search-input').dispatchEvent(new Event('change'));
@@ -82,43 +146,43 @@ async function start() {
     if (i !== undefined) { pick(i); e.target.blur(); }
   });
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'BUTTON') {
+    if (e.code === 'Space' && !['INPUT', 'BUTTON'].includes(document.activeElement?.tagName)) {
       e.preventDefault();
       player.toggle();
     }
   });
+  window.addEventListener('pagehide', () => discovery.flush());
 
+  progress(100, 'Listo');
   const enter = $('enter');
   enter.disabled = false;
-  enter.textContent = 'Entrar';
+  enter.textContent = 'Despegar';
   enter.addEventListener('click', () => {
     player.unlock();
     $('intro').classList.add('gone');
-    controls.autoRotate = true;
   }, { once: true });
 
   // Expose a small hook for automated checks.
-  window.__app = { network, interaction, player, camera, controls, pick };
+  window.__app = { network, game, player, camera, controls, pick, discovery, minimap };
 
   let lastT = performance.now();
-  renderer_loop();
-  function renderer_loop() {
-    requestAnimationFrame(renderer_loop);
+  loop();
+  function loop() {
+    requestAnimationFrame(loop);
     const now = performance.now();
     const dt = Math.min(0.1, (now - lastT) / 1000);
     lastT = now;
     const t = now / 1000;
-    if (!interaction.flying) controls.update(dt);
+    if (game.mode === 'orbit' && !game.cameraMoving) controls.update(dt);
+    network.update(t, dt, camera, window.innerHeight * renderer.getPixelRatio(), { paused: game.mode !== 'flight' || network.selected >= 0 });
+    game.update(dt, t, input);
+    const orbiting = game.mode === 'orbit' && !game.cameraMoving; // after update: you may have just left orbit
     camera.updateMatrixWorld();
-    network.update(t, dt, camera, window.innerHeight * renderer.getPixelRatio(), {
-      paused: interaction.flying || interaction.focused >= 0 || interaction.hovered >= 0 || network.selected >= 0,
-    });
     network.project(camera, window.innerWidth, window.innerHeight);
-    interaction.update(dt, now);
     const avoid = player.update(dt, t);
-    const f = interaction.focused;
-    setFocus(f >= 0 && !interaction.flying ? camera.position.distanceTo(network.position(f)) : 0, dt);
-    labels.update(now, window.innerWidth, window.innerHeight, interaction.hovered, avoid);
+    setFocus(orbiting ? camera.position.distanceTo(network.position(game.orbit)) : 0, dt);
+    labels.update(now, window.innerWidth, window.innerHeight, game.target, avoid);
+    minimap.update(dt, game.target);
     sky.position.copy(camera.position);
     sky.material.uniforms.uTime.value = t;
     // adaptive quality: if ~2 s average under ~33 fps, drop resolution first, then the sky's raymarch steps

@@ -39,3 +39,13 @@ test('every galaxy shape stays within ~1.8 radii', () => {
   const r = rng(1);
   for (const s of SHAPES) for (let k = 0; k < 2000; k++) assert.ok(Math.hypot(...shapePoint(s, 10, r)) < 18, s);
 });
+
+test('dust buffers: counts scale with quality, values finite, elliptical has no dark lanes', async () => {
+  const { dustBuffers, dustCount } = await import('../src/universe/dust.js');
+  const spiral = { type: 'spiral2', radius: 8, seed: 3 }, ell = { type: 'elliptical', radius: 8, seed: 3 };
+  const lo = dustBuffers(spiral, [1, 0, 0], 0.12), hi = dustBuffers(spiral, [1, 0, 0], 1);
+  assert.equal(hi.glow.size.length, dustCount(spiral, 1));
+  assert.ok(lo.glow.size.length < hi.glow.size.length / 4);
+  assert.ok([...hi.glow.pos, ...hi.glow.col, ...hi.dark.alpha].every(Number.isFinite));
+  assert.equal(dustBuffers(ell, [1, 0, 0], 1).dark, null);
+});

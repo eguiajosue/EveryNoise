@@ -137,3 +137,16 @@ Colores exactos del bloom, curvas de easing, tamaños de nodo y etiqueta, y el e
 - El layout vive en `src/universe/layout.js` (puro, con pruebas). Python solo arma familias y jerarquía.
 - **Géneros extra:** `scripts/fetch_extra.py` (MusicBrainz + Wikidata con padres "subclase de") corre en CI,
   y `extract.py` los combina (sin repetidos, sector por padre o palabra clave) con un tope de 10,000.
+
+## Cambio 4 (pedido por el usuario): videojuego con nave
+- **Nave procedural** (`src/game/ship.js`): torno + alas extruidas + cabina + motores con llama, luces de
+  navegación y estela. Vuelo arcade: W/S acelerar/frenar, A/D girar, mouse con pointer lock, Shift turbo.
+  En celular, joystick y botones. Cámara de persecución que abre el FOV en turbo.
+- **Modos** (`src/game/game.js`): vuelo, piloto automático (árbol, buscador o clic en el mapa) y órbita (E
+  cerca de la estrella marcada; se sale con W, E, Esc o alejándote).
+- **Descubrir:** las estrellas empiezan grises y sin nombre; al pasar cerca se revelan, aparece un aviso y suena
+  un preview (como máximo uno cada 12 s, si no suena otra cosa). El progreso se guarda por nombre en localStorage.
+- **Minimapa:** radar relativo a la nave con flechas hacia cada galaxia; mapa del universo con M (los nombres
+  se revelan al descubrir algo en la galaxia, con % explorado; clic para ir con piloto automático).
+- **Carga procedural por cercanía:** cada galaxia arranca con polvo ligero; el detalle completo se genera en un
+  Web Worker cuando te acercas y se libera al alejarte. Pantalla de carga con progreso.

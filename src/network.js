@@ -47,12 +47,36 @@ export function createNetwork(data, scene, { quality = 1 } = {}) {
     const visuals = createGalaxyVisuals(G, families[gi].color, dimUniform, quality);
     const rings = orbitRings(L, ids);
     spin.add(visuals.group, rings, stars);
-    return { ...G, tilt, spin, ids, geo, visuals, dimUniform, rings };
+    return { ...G, tilt, spin, ids, geo, visuals, dimUniform, rings, lod: 'low' };
   });
+
+  // Level of detail: full dust only for galaxies near the camera, generated in a Web Worker.
+  let worker = null;
+  try {
+    worker = new Worker(new URL('./universe/dust.worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data }) => {
+      const G = galaxies[data.id];
+      if (G.lod === 'pending') { G.visuals.setDetail(data); G.lod = 'high'; }
+    };
+  } catch { /* no workers: galaxies keep their light dust */ }
+  let lodTimer = 0;
+  function updateLod(viewer) {
+    galaxies.forEach((G, gi) => {
+      const d = viewer.distanceTo(G.tilt.position);
+      if (worker && G.lod === 'low' && d < G.radius * 3 + 25) {
+        G.lod = 'pending';
+        worker.postMessage({ id: gi, galaxy: { type: G.type, radius: G.radius, seed: G.seed }, tint: G.visuals.tint, quality });
+      } else if (G.lod === 'high' && d > G.radius * 5 + 45) {
+        G.visuals.dropDetail();
+        G.lod = 'low';
+      }
+    });
+  }
 
   const tmpC = new THREE.Color();
   const white = new THREE.Color(0xffffff);
   let filterFamily = -1, hovered = -1, selected = -1, focused = -1;
+  const known = new Uint8Array(count).fill(1); // undiscovered stars are drawn dim and grey
   const brightness = (i) => (filterFamily < 0 || genres[i].family === filterFamily ? 1 : DIM);
   function paint(i) {
     const G = galaxies[genres[i].family], k = slot[i];
@@ -60,6 +84,7 @@ export function createNetwork(data, scene, { quality = 1 } = {}) {
     // stars are drawn with a halo (sprite ~8x radius); planets are solid discs (~2.4x)
     G.geo.attributes.aSize.array[k] = i === focused ? 0 : radii[i] * (kind[i] === KIND.PLANET ? 2.4 : 8) * boost;
     tmpC.copy(colors[i]).multiplyScalar(brightness(i));
+    if (!known[i]) { tmpC.setScalar(0.22 * brightness(i)); G.geo.attributes.aSize.array[k] *= 0.6; }
     if (i === hovered || i === selected) tmpC.lerp(white, 0.3);
     tmpC.toArray(G.geo.attributes.aColor.array, k * 3);
     G.dirty = true;
@@ -182,11 +207,13 @@ export function createNetwork(data, scene, { quality = 1 } = {}) {
   return {
     count, genres, families, hubs, radii, colors, screen, kind, galaxies,
     setHover, setSelected, setFocused, setFilter, project, position, frameDistance, focusDistance,
+    setKnown(i, v) { known[i] = v ? 1 : 0; paint(i); },
     get filter() { return filterFamily; },
     get selected() { return selected; },
     update(t, dt, camera, heightPx, { paused }) {
       dustUniforms.uScale.value = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
       starUniforms.uTime.value = t;
+      if ((lodTimer += dt) > 0.5) { lodTimer = 0; updateLod(camera.position); }
       // galaxies turn slowly, and stand still while you aim at or orbit something
       spinSpeed += ((paused ? 0 : 1) - spinSpeed) * Math.min(1, dt * 2);
       for (const G of galaxies) G.spin.rotation.y += dt * SPIN * spinSpeed;

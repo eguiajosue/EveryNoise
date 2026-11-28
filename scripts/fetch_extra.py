@@ -5,7 +5,8 @@ Each source is fetched on its own; if both fail the output is left untouched.
 """
 import json, math, sys, time, urllib.error, urllib.parse, urllib.request
 
-UA = {'User-Agent': 'EveryNoise3D/1.0 (genre map; non-commercial)', 'Accept': 'application/json'}
+# MusicBrainz answers 503 to clients without a contact URL
+UA = {'User-Agent': 'EveryNoise3D/1.0 ( https://github.com/eguiajosue/EveryNoise )', 'Accept': 'application/json'}
 WIKIDATA_QUERY = '''
 SELECT ?g ?label ?links (GROUP_CONCAT(DISTINCT ?pl; separator="|") AS ?parents) WHERE {
   ?g wdt:P31 wd:Q188451 ; wikibase:sitelinks ?links ; rdfs:label ?label .

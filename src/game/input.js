@@ -1,10 +1,10 @@
 // Mouse (steers towards the cursor) + keyboard + touch joystick, merged into one flight input.
 // One-shot actions (land, map, escape) go through callbacks.
-export function createInput(canvas, touch, { onLand, onMap, onEscape, canSteer = () => true }) {
+export function createInput(canvas, touch, { onLand, onMap, onEscape, canSteer = () => true, settings = { sens: 1, invert: false } }) {
   const keys = new Set();
   const aim = { x: 0, y: 0, on: false }; // cursor offset from the screen centre, -1..1
   const stick = { x: 0, y: 0 };
-  const held = { thrust: false, brake: false, turbo: false };
+  const held = { thrust: false, brake: false, turbo: false, up: false, down: false };
   const typing = () => ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
 
   window.addEventListener('keydown', (e) => {
@@ -52,9 +52,10 @@ export function createInput(canvas, touch, { onLand, onMap, onEscape, canSteer =
 
   const k = (...codes) => codes.some((c) => keys.has(c));
   const clamp = (v) => Math.max(-1, Math.min(1, v));
-  const mouse = (axis) => (aim.on && canSteer() ? dead(aim[axis]) : 0);
+  const mouse = (axis) => (aim.on && canSteer() ? dead(aim[axis]) * settings.sens : 0);
   return {
     // true while the player is steering or throttling (cancels the autopilot)
+    aim,
     get active() { return k('KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight') || held.thrust || held.brake || Math.hypot(stick.x, stick.y) > 0.2; },
     read() {
       return {
@@ -62,8 +63,8 @@ export function createInput(canvas, touch, { onLand, onMap, onEscape, canSteer =
         brake: k('KeyS') || held.brake,
         turbo: k('ShiftLeft', 'ShiftRight') || held.turbo,
         yaw: clamp((k('KeyA', 'ArrowLeft') ? 1 : 0) - (k('KeyD', 'ArrowRight') ? 1 : 0) - mouse('x') - stick.x),
-        pitch: clamp((k('ArrowUp') ? 1 : 0) - (k('ArrowDown') ? 1 : 0) - mouse('y') - stick.y),
-        lift: (k('KeyR') ? 1 : 0) - (k('KeyF') ? 1 : 0), // straight up/down along the ship's own up
+        pitch: clamp((k('ArrowUp') ? 1 : 0) - (k('ArrowDown') ? 1 : 0) - (mouse('y') + stick.y) * (settings.invert ? -1 : 1)),
+        lift: (k('KeyR') || held.up ? 1 : 0) - (k('KeyF') || held.down ? 1 : 0), // straight up/down along the ship's own up
       };
     },
   };

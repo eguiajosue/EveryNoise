@@ -11,6 +11,8 @@
     <canvas id="scene"></canvas>
     <div id="labels" aria-hidden="true"></div>
 
+    <div id="aim-zone" hidden aria-hidden="true"></div>
+    <div id="aim-line" hidden aria-hidden="true"></div>
     <div id="reticle" hidden aria-hidden="true"><div class="brackets"></div><div class="r-name"></div><div class="r-hint"></div></div>
 
     <header id="hud">
@@ -29,6 +31,10 @@
           <span>Géneros generales</span>
           <button id="filters-all" type="button">Ver todos</button>
         </div>
+        <details id="favs-box">
+          <summary>★ Favoritos <small id="favs-count"></small></summary>
+          <ul id="favs" class="favs"></ul>
+        </details>
         <ul id="tree" class="tree"></ul>
       </div>
     </aside>
@@ -43,6 +49,11 @@
       <div id="g-speed">0.0 u/s</div>
       <div id="g-found"></div>
       <button id="g-reveal" type="button"></button>
+      <button id="g-settings" type="button" aria-label="Ajustes">⚙ Ajustes</button>
+      <div id="settings" hidden>
+        <label>Sensibilidad del mouse <input id="set-sens" type="range" min="0.3" max="2" step="0.1" /></label>
+        <label><input id="set-invert" type="checkbox" /> Invertir eje vertical</label>
+      </div>
     </div>
     <div id="toasts" aria-live="polite"></div>
     <canvas id="radar" aria-label="Radar"></canvas>
@@ -60,6 +71,8 @@
         <button type="button" id="t-thrust">▲</button>
         <button type="button" id="t-land">E</button>
         <button type="button" id="t-map">M</button>
+        <button type="button" id="t-up">⤒</button>
+        <button type="button" id="t-down">⤓</button>
       </div>
     </div>
 
@@ -72,6 +85,8 @@
         <div class="pp-progress"><div id="pp-bar"></div></div>
         <div id="pp-source"></div>
       </div>
+      <button id="pp-fav" type="button" aria-label="Agregar a favoritos" aria-pressed="false">☆</button>
+      <button id="pp-share" type="button" aria-label="Copiar enlace a este género">🔗</button>
       <button id="pp-toggle" type="button" aria-label="Reproducir / pausar">▶</button>
       <button id="pp-close" type="button" aria-label="Cerrar reproductor">✕</button>
     </section>

@@ -9,6 +9,8 @@ import { createGame } from './game/game.js';
 import { createInput } from './game/input.js';
 import { createMinimap } from './game/minimap.js';
 import { createDiscovery } from './game/discovery.js';
+import { createHud, escape } from './game/hud.js';
+import { createFavorites, milestone } from './game/progress.js';
 
 const $ = (id) => document.getElementById(id);
 const progress = (p, text) => { $('loading-bar').style.width = `${p}%`; $('loading-text').textContent = text; };
@@ -72,45 +74,72 @@ async function start() {
     onClose: () => (game.mode === 'orbit' ? game.leaveOrbit() : player.close()),
   });
 
-  const toast = (html) => {
-    const el = Object.assign(document.createElement('div'), { className: 'toast', innerHTML: html });
-    $('toasts').prepend(el);
-    setTimeout(() => el.remove(), 3000);
-    while ($('toasts').children.length > 3) $('toasts').lastChild.remove();
+  // discovered per galaxy, for the exploration milestones (25 / 50 / 100 %)
+  const perGalaxy = families.map(() => 0);
+  genres.forEach((g, i) => discovery.has(i) && perGalaxy[g.family]++);
+  const favorites = createFavorites();
+  const showFavs = () => {
+    const list = favorites.list().filter((n) => byName.has(n));
+    $('favs-count').textContent = list.length ? `(${list.length})` : '';
+    $('favs').replaceChildren(...(list.length ? list.map((n) => {
+      const li = document.createElement('li');
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: n });
+      b.addEventListener('click', () => pick(byName.get(n)));
+      li.append(b);
+      return li;
+    }) : [Object.assign(document.createElement('li'), { textContent: 'Marca ☆ en el reproductor para guardar géneros aquí.' })]));
   };
-  const escape = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  // ?genero=… links straight to a genre; the address bar follows the star you orbit
+  const setLink = (name) => {
+    const u = new URL(location.href);
+    if (name) u.searchParams.set('genero', name); else u.searchParams.delete('genero');
+    history.replaceState(null, '', u);
+  };
 
-  const modeNames = { flight: 'Vuelo', auto: 'Piloto automático', orbit: 'En órbita' };
-  const reticle = $('reticle');
+  let hud;
   const game = createGame({
     scene, camera, controls, network, discovery,
     onDiscover: (i) => {
       network.setKnown(i, 1);
       showFound();
-      if (!revealAll) toast(`Descubriste <b>${escape(genres[i].name)}</b> · ${escape(families[genres[i].family].name)}`);
+      const f = genres[i].family;
+      const m = milestone(perGalaxy[f], ++perGalaxy[f], network.galaxies[f].ids.length);
+      if (revealAll) return;
+      hud.toast(`Descubriste <b>${escape(genres[i].name)}</b> · ${escape(families[f].name)}`);
+      if (m) hud.toast(`🏆 Exploraste el <b>${m}%</b> de la galaxia ${escape(families[f].name)}`);
     },
     onOrbit: (i) => {
       $('hint').style.opacity = '0';
       $('orbit-hint').classList.add('on');
       network.setFocused(i);
       player.open(genres[i], network.position(i), network.colors[i]);
+      $('pp-fav').setAttribute('aria-pressed', favorites.has(genres[i].name));
+      $('pp-fav').textContent = favorites.has(genres[i].name) ? '★' : '☆';
+      setLink(genres[i].name);
     },
     onLeaveOrbit: () => {
       player.close();
       network.setFocused(-1);
       $('orbit-hint').classList.remove('on');
+      setLink(null);
     },
-    hud: (mode, speed, target) => {
-      $('g-mode').textContent = modeNames[mode];
-      $('g-speed').textContent = `${Math.abs(speed).toFixed(1)} u/s`;
-      const s = network.screen;
-      reticle.hidden = target < 0 || s[target * 3 + 2] <= 0;
-      if (reticle.hidden) return;
-      reticle.style.transform = `translate(${s[target * 3]}px, ${s[target * 3 + 1]}px)`;
-      reticle.querySelector('.r-name').textContent = known(target) ? genres[target].name : 'Señal desconocida';
-      const d = network.position(target).distanceTo(game.ship.position);
-      reticle.querySelector('.r-hint').textContent = mode === 'auto' ? `${d.toFixed(1)} u · en camino` : d < 6 ? `${d.toFixed(1)} u · E para orbitar` : `${d.toFixed(1)} u`;
-    },
+    hud: (mode, speed, target) => hud.update(mode, speed, target, input.aim),
+  });
+  hud = createHud({ network, known, ship: game.ship });
+
+  $('pp-fav').addEventListener('click', () => {
+    if (game.orbit < 0) return;
+    const on = favorites.toggle(genres[game.orbit].name);
+    $('pp-fav').setAttribute('aria-pressed', on);
+    $('pp-fav').textContent = on ? '★' : '☆';
+    showFavs();
+  });
+  $('pp-share').addEventListener('click', async () => {
+    const url = location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Every Noise 3D', url });
+      else { await navigator.clipboard.writeText(url); hud.toast('Enlace copiado'); }
+    } catch { /* share cancelled or clipboard blocked */ }
   });
 
   const minimap = createMinimap({
@@ -119,12 +148,13 @@ async function start() {
   });
   const input = createInput($('scene'), {
     stick: $('stick'), land: $('t-land'),
-    buttons: { thrust: $('t-thrust'), brake: $('t-brake'), turbo: $('t-turbo') },
+    buttons: { thrust: $('t-thrust'), brake: $('t-brake'), turbo: $('t-turbo'), up: $('t-up'), down: $('t-down') },
   }, {
     onLand: () => game.land(),
     onMap: () => minimap.toggle(),
     onEscape: () => (minimap.open ? minimap.toggle(false) : game.leaveOrbit()),
     canSteer: () => game.mode === 'flight', // in orbit the mouse rotates the view instead
+    settings: hud.settings,
   });
   $('t-map').addEventListener('click', () => minimap.toggle());
 
@@ -146,6 +176,8 @@ async function start() {
 
   const byName = new Map(genres.map((g, i) => [g.name.toLowerCase(), i]));
   families.forEach((f) => byName.set(f.name.toLowerCase(), f.hub));
+  genres.forEach((g, i) => byName.set(g.name, i)); // exact names too (favourites, links)
+  showFavs();
   $('search').addEventListener('submit', (e) => {
     e.preventDefault();
     $('search-input').dispatchEvent(new Event('change'));
@@ -169,10 +201,12 @@ async function start() {
   enter.addEventListener('click', () => {
     player.unlock();
     $('intro').classList.add('gone');
+    const linked = byName.get(new URL(location.href).searchParams.get('genero'));
+    if (linked !== undefined) pick(linked);
   }, { once: true });
 
   // Expose a small hook for automated checks.
-  window.__app = { network, game, player, camera, controls, pick, discovery, minimap };
+  window.__app = { network, game, player, camera, controls, pick, discovery, minimap, favorites };
 
   let lastT = performance.now();
   loop();

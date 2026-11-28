@@ -26,10 +26,22 @@ jobs:
       - run: npm ci
       - name: Fetch extra genres (MusicBrainz + Wikidata)
         run: python3 scripts/fetch_extra.py data/extra.json
+      # example songs for extra genres: cached between deploys, topped up each run within a time budget
+      - uses: actions/cache@v4
+        with:
+          path: data/tracks.json
+          key: tracks-${{ github.run_id }}
+          restore-keys: tracks-
+      - name: Find example songs (Deezer)
+        run: python3 scripts/fetch_tracks.py data/extra.json data/tracks.json 600
       - name: Build genre data
         run: python3 scripts/extract.py
       - run: npm test
       - run: npm run build
+      - name: Browser tests
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

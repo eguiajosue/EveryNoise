@@ -117,7 +117,14 @@ export function createGame({ scene, camera, controls, network, discovery, hud, o
       const keys = input.read(dt);
       if (mode === 'orbit' && !camFly && (keys.thrust || camera.position.distanceTo(controls.target) > orbitDist * ORBIT_EXIT)) leaveOrbit();
 
-      if (mode === 'flight') ship.fly(dt, keys);
+      if (mode === 'flight') {
+        ship.fly(dt, keys);
+        // turbo eases off inside galaxies and next to the marked star, so you don't overshoot
+        let cap = Infinity;
+        for (const G of galaxies) if (G.tilt.position.distanceTo(ship.position) < G.radius * 1.4) cap = 8;
+        if (target >= 0 && network.position(target, tmp).distanceTo(ship.position) < 2.5) cap = CRUISE;
+        if (ship.speed > cap) ship.speed += (cap - ship.speed) * Math.min(1, dt * 3);
+      }
       else if (mode === 'auto') {
         const goal = network.position(autoTarget, tmp);
         const stop = network.focusDistance(autoTarget) * 1.6;

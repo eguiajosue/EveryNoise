@@ -52,6 +52,8 @@ export function createMinimap({ radar, map, mapPanel, network, known, ship, onPi
         rc.fillStyle = known(i) ? css(colors[i]) : 'rgba(120,130,150,0.45)';
         const x = R + w.x * s, y = R + w.z * s;
         rc.fillRect(x - dpr, y - dpr, (i === target ? 4 : 2) * dpr, (i === target ? 4 : 2) * dpr);
+        // height: a stalk up for stars above the ship, down for below
+        if (Math.abs(w.y) > 0.4) rc.fillRect(x - dpr / 2, y, dpr, -Math.max(-10, Math.min(10, w.y * 2.5)) * dpr);
       }
     });
     // ship

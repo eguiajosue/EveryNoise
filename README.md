@@ -34,3 +34,13 @@ GitHub Actions compila y publica en GitHub Pages en cada push. Activa una vez
 **Settings → Pages → Source: GitHub Actions**.
 
 Datos de géneros: everynoise.com (Glenn McDonald). Previews: Deezer / iTunes.
+
+## Pruebas
+
+```bash
+npm test                  # unitarias (node:test)
+npm run build && npm run e2e   # navegador (Playwright): vuelo, órbita, favoritos, enlaces
+```
+
+`python3 scripts/fetch_tracks.py` busca en Deezer una canción de ejemplo para cada género extra (caché en
+`data/tracks.json`, que CI conserva entre despliegues).

@@ -73,7 +73,7 @@ def key(name):
     return re.sub(r' music$', '', n)
 
 
-def add_extras(g, extras):
+def add_extras(g, extras, tracks=None):
     """Append extra genres ({name, parents, pop}) not already present, up to MAX_GENRES.
     Family comes from a known parent first, then from keywords; unclassifiable ones are dropped."""
     by_key = {key(x['name']): x for x in g}
@@ -91,7 +91,8 @@ def add_extras(g, extras):
             if fam is None:
                 rest.append(e)  # its parent may still be added later in this loop
                 continue
-            x = {'name': k, 'color': FAMILIES[fam][2], 'artist': '', 'track': '', 'pop': round(min(0.5, e.get('pop', 0.1)), 3),
+            artist, track = (tracks or {}).get(k) or ['', '']  # example song found by fetch_tracks.py
+            x = {'name': k, 'color': FAMILIES[fam][2], 'artist': artist, 'track': track, 'pop': round(min(0.5, e.get('pop', 0.1)), 3),
                  'mx': parent['mx'] if parent else 0.5, 'my': parent['my'] if parent else 0.5, 'family': fam,
                  'xparent': parent['name'] if parent and parent['family'] == fam else None}
             g.append(x)
@@ -134,9 +135,9 @@ def assign_parents(g):
     return hubs
 
 
-def build(g, extras=()):
+def build(g, extras=(), tracks=None):
     assign_families(g)
-    add_extras(g, extras)
+    add_extras(g, extras, tracks)
     hubs = assign_parents(g)
     return {
         'families': [{'name': label, 'color': color, 'hub': hubs[f]} for f, (label, _, color, _) in enumerate(FAMILIES)],
@@ -166,8 +167,9 @@ def self_check():
         {'name': 'Q12345', 'parents': []},
     ]
     assign_families(g)
-    add_extras(g, extras)
+    add_extras(g, extras, {'hip hop': ['Nas', 'N.Y. State of Mind']})
     names = [x['name'] for x in g]
+    assert g[4]['artist'] == 'Nas' and g[3]['artist'] == ''
     assert names == ['metal', 'black metal', 'pop', 'atmospheric black metal', 'hip hop', 'blackgaze'], names
     assert g[3]['xparent'] == 'black metal' and g[5]['xparent'] == 'atmospheric black metal'
 
@@ -182,7 +184,9 @@ if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / 'public/genres.json')
     extra_path = ROOT / 'data/extra.json'
     extras = json.loads(extra_path.read_text(encoding='utf-8')) if extra_path.exists() else []
-    data = build(json.loads((ROOT / 'data/everynoise.json').read_text(encoding='utf-8')), extras)
+    tracks_path = ROOT / 'data/tracks.json'
+    tracks = json.loads(tracks_path.read_text(encoding='utf-8')) if tracks_path.exists() else {}
+    data = build(json.loads((ROOT / 'data/everynoise.json').read_text(encoding='utf-8')), extras, tracks)
     rows = data['rows']
     assert 6291 <= len(rows) <= MAX_GENRES, len(rows)
     assert rows[next(i for i, r in enumerate(rows) if r[0] == 'rock')][3:5] == ['Black Sabbath', 'Paranoid - 2012 - Remaster']
